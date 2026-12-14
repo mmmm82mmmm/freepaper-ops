@@ -192,11 +192,11 @@ const TIMES = ['13:00〜', '15:30〜', '18:00〜'];
 const CARS  = ['1号車', '2号車'];
 const DAYS  = 4;
 
-// MAPは2・5・8・11月号、TGS（トラベルガイドSAPPORO）は3・6・9・12月号。
+// MAPは2・5・8・11月号、TGS（トラベルガイドSAPPORO）は1・4・7・10月号。
 // 同じ号に両方が出ることはないので、1つの欄でどちらかを表す。
 function isTgsMonth(m) {
   const x = String(m || '').match(/(\d{4})年(\d{1,2})月号/);
-  return !!x && [3, 6, 9, 12].includes(parseInt(x[2]));
+  return !!x && [1, 4, 7, 10].includes(parseInt(x[2]));
 }
 function subName()      { return isTgsMonth(currentMonth) ? 'TGS' : 'MAP'; }
 function subField()     { return isTgsMonth(currentMonth) ? '数値_5' : '数値_3'; }

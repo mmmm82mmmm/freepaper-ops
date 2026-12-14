@@ -72,7 +72,7 @@
       <select id="monthSelect"></select>
       <p class="note">📅 通常は配本中・次回配本予定の月号を選択（デフォルトは翌月号）</p>
       <p class="note">📈 通常納本数≤11冊 &amp; 2・3ヶ月前の戻り率≤30% の店舗は +3冊（上限11冊）</p>
-      <p class="note">🔄 MAP（2・5・8・11月号）もTGS（3・6・9・12月号）も無い号は「MAP月のみ」店舗を除外</p>
+      <p class="note">🔄 MAP（2・5・8・11月号）もTGS（1・4・7・10月号）も無い号は「MAP月のみ」店舗を除外</p>
     </div>
 
     <div class="step-btns">
@@ -184,10 +184,10 @@ function mapCountFor(master, workMonth) {
   return master['数値_3']?.value || '';
 }
 
-// TGS（トラベルガイドSAPPORO）は3・6・9・12月号だけ配る。MAPと同じ店・同じ冊数。
+// TGS（トラベルガイドSAPPORO）は1・4・7・10月号だけ配る。MAPと同じ店・同じ冊数。
 function isTgsMonth(workMonth) {
   const m = String(workMonth || '').match(/(\d{4})年(\d{1,2})月号/);
-  return !!m && [3, 6, 9, 12].includes(parseInt(m[2]));
+  return !!m && [1, 4, 7, 10].includes(parseInt(m[2]));
 }
 function isSubMonth(workMonth) {
   return isMapMonth(workMonth) || isTgsMonth(workMonth);
@@ -221,7 +221,7 @@ function buildRecord(master, workMonth) {
     数値_1:          { value: parseFloat(master['数値_2']?.value) || 0 },
     数値_2:          { value: master['数値_4']?.value || '' },
     数値_3:          { value: mapCountFor(master, workMonth) },            // MAP冊数（発行月ルール適用）
-    数値_5:          { value: tgsCountFor(master, workMonth) },            // TGS冊数（3・6・9・12月号のみ）
+    数値_5:          { value: tgsCountFor(master, workMonth) },            // TGS冊数（1・4・7・10月号のみ）
     チェックボックス_0: { value: master['チェックボックス']?.value || [] },
     チェックボックス_1: { value: master['チェックボックス_0']?.value || [] },
     チェックボックス_2: { value: master['チェックボックス_1']?.value || [] },
@@ -268,7 +268,7 @@ async function preview() {
       const filtered = before - masterTarget.length;
       if (filtered > 0) log(`📅 ${workMonth}はMAPもTGSも無い号 → MAP月のみ店舗 ${filtered}件を除外`, 'warn');
     } else {
-      log(`📅 ${workMonth}は${isMapMonth(workMonth) ? 'MAP月（2・5・8・11月号）' : 'TGS月（3・6・9・12月号）'} → MAP月のみ店舗も対象`, 'info');
+      log(`📅 ${workMonth}は${isMapMonth(workMonth) ? 'MAP月（2・5・8・11月号）' : 'TGS月（1・4・7・10月号）'} → MAP月のみ店舗も対象`, 'info');
     }
 
     // 4. マスタにあるが既存月号にない店舗を抽出

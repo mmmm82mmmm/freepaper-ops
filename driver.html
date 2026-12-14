@@ -1907,7 +1907,7 @@ function timeBadge(r, pad) {
   if (!t) return '';
   return `<span style="background:#fde8e8;color:#b01818;padding:${pad};border-radius:3px;font-weight:900;font-size:10px;">⏰${escDrv(t)}</span>`;
 }
-// TGS（トラベルガイドSAPPORO）。3・6・9・12月号だけ配る冊子。
+// TGS（トラベルガイドSAPPORO）。1・4・7・10月号だけ配る冊子。
 // 配らない号は冊数が0なので、何も出ない。
 function tgsNumOf(r) { return parseInt(r['数値_5']?.value) || 0; }
 function tgsBadge(n, pad, size) {
@@ -2650,7 +2650,7 @@ const SE2 = [
     hint:'作業者の入力欄に出る初期値。今月分にしかありません' },
   { k:'map',     label:'MAP冊数',    n:'数値_3',          m:'数値_3',          type:'number' },
   { k:'tgs',     label:'TGS冊数',    n:'数値_5',          m:'数値_0',          type:'number',
-    hint:'トラベルガイドSAPPORO。3・6・9・12月号だけ配ります' },
+    hint:'トラベルガイドSAPPORO。1・4・7・10月号だけ配ります' },
   { k:'time',    label:'時間指定',   n:'文字列__1行__17', m:'文字列__1行__5',  type:'text' },
   { k:'osoi',    label:'遅',         n:'チェックボックス_0', m:'チェックボックス',   type:'check' },
   { k:'rack',    label:'ラック交換', n:'チェックボックス_1', m:'チェックボックス_0', type:'check' },

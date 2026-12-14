@@ -46,7 +46,7 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
 <div class="container">
   <div class="note" style="margin-top:0">
     設置店マスタで直した内容を、<b>作成済みの月号レコード</b>へ書き写します。<br>
-    対象は <b>束渡し</b>・<b>時間指定</b>・<b>MAP冊数（納本頻度「毎月（MAPは発行月のみ）」の店は発行月以外 0 冊）</b>・<b>TGS冊数（3・6・9・12月号だけ配布。ほかの号は 0 冊）</b> の 4 つだけです。
+    対象は <b>束渡し</b>・<b>時間指定</b>・<b>MAP冊数（納本頻度「毎月（MAPは発行月のみ）」の店は発行月以外 0 冊）</b>・<b>TGS冊数（1・4・7・10月号だけ配布。ほかの号は 0 冊）</b> の 4 つだけです。
     ほかの項目（納本数・作業状況など）には触れません。
   </div>
 
@@ -91,10 +91,10 @@ function isMapMonth(m) {
   const x = (m || '').match(/(\d{4})年(\d{1,2})月号/);
   return !!x && [2, 5, 8, 11].includes(parseInt(x[2]));
 }
-// TGS（トラベルガイドSAPPORO）は3・6・9・12月号だけ配る
+// TGS（トラベルガイドSAPPORO）は1・4・7・10月号だけ配る
 function isTgsMonth(m) {
   const x = (m || '').match(/(\d{4})年(\d{1,2})月号/);
-  return !!x && [3, 6, 9, 12].includes(parseInt(x[2]));
+  return !!x && [1, 4, 7, 10].includes(parseInt(x[2]));
 }
 // マスタのTGS冊数。空ならMAPと同数として扱う
 function masterTgs(m) {
@@ -178,7 +178,7 @@ async function check() {
         rec[N.map] = { value: '0' };
         what.push(`MAP：<span class="old">${esc(val(r, N.map))}冊</span> → 0冊`);
       }
-      // TGSは発行月（3・6・9・12月号）だけ配る。ほかの号は必ず0冊にする
+      // TGSは発行月（1・4・7・10月号）だけ配る。ほかの号は必ず0冊にする
       const tgsWant = tgsOn ? (parseFloat(masterTgs(m)) || 0) : 0;
       const tgsNow  = parseFloat(val(r, N.tgs)) || 0;
       if (tgsWant !== tgsNow) {

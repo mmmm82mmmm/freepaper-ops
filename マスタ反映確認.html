@@ -657,7 +657,7 @@ const EDIT_FIELDS = [
   { sec:'作業の設定' },
   { k:'nabon', label:'通常納本数', type:'number' },
   { k:'map',   label:'MAP冊数',   type:'number', hint:'2・5・8・11月号に配ります' },
-  { k:'tgs',   label:'TGS冊数',   type:'number', hint:'トラベルガイドSAPPORO。3・6・9・12月号に配ります。空ならMAP冊数と同数で作られます' },
+  { k:'tgs',   label:'TGS冊数',   type:'number', hint:'トラベルガイドSAPPORO。1・4・7・10月号に配ります。空ならMAP冊数と同数で作られます' },
   { k:'freq',  label:'納本頻度',  type:'select' },
   { k:'time',  label:'時間指定',  type:'text' },
   { k:'osoi',  label:'遅',        type:'check' },
@@ -679,10 +679,10 @@ function isMapMonth(month) {
   return !!x && [2, 5, 8, 11].includes(parseInt(x[2]));
 }
 
-/* TGS（トラベルガイドSAPPORO）は3・6・9・12月号だけ配る */
+/* TGS（トラベルガイドSAPPORO）は1・4・7・10月号だけ配る */
 function isTgsMonth(month) {
   const x = String(month || '').match(/(\d{4})年(\d{1,2})月号/);
-  return !!x && [3, 6, 9, 12].includes(parseInt(x[2]));
+  return !!x && [1, 4, 7, 10].includes(parseInt(x[2]));
 }
 
 /* チェックボックスの選択肢も実データから集める（kintoneに無い値は書き込めないため） */
