@@ -130,6 +130,19 @@ function isMapMonth(workMonth) {
   return [2, 5, 8, 11].includes(parseInt(m[2]));
 }
 
+// TGS（トラベルガイドSAPPORO）月判定（3・6・9・12月号）
+// TGSはMAPを配っている店に、MAPと同じ冊数を配る。発行月だけがMAPとズレている。
+function isTgsMonth(workMonth) {
+  const m = workMonth.match(/(\d{4})年(\d{1,2})月号/);
+  if (!m) return false;
+  return [3, 6, 9, 12].includes(parseInt(m[2]));
+}
+
+// MAP か TGS のどちらかを配る月
+function isSubMonth(workMonth) {
+  return isMapMonth(workMonth) || isTgsMonth(workMonth);
+}
+
 // +3冊ロジック判定
 function calcDelivery(master, pastData) {
   const normalDel = parseFloat(master['数値_4']?.value) || 0;
@@ -192,6 +205,15 @@ function mapCountFor(master, workMonth) {
   return master['数値_3']?.value || '';
 }
 
+// TGSはTGS発行月（3・6・9・12月号）だけ配る。それ以外の号は必ず0。
+// マスタのTGS冊数（数値_0）が空なら、MAPと同数なのでMAP冊数で代用する。
+function tgsCountFor(master, workMonth) {
+  if (!isTgsMonth(workMonth)) return '0';
+  const tgs = (master['数値_0']?.value || '').trim();
+  if (tgs !== '') return tgs;
+  return master['数値_3']?.value || '';
+}
+
 function buildRecord(master, workMonth) {
   const jou = master['文字列__1行__7']?.value || '';   // 条
   const chome = master['文字列__1行__8']?.value || ''; // 丁目
@@ -213,6 +235,7 @@ function buildRecord(master, workMonth) {
     数値_1:          { value: parseFloat(master['数値_2']?.value) || 0 },     // ルート順
     数値_2:          { value: master['数値_4']?.value || '' },                // 通常納本数
     数値_3:          { value: mapCountFor(master, workMonth) },            // MAP冊数（発行月ルール適用）
+    数値_5:          { value: tgsCountFor(master, workMonth) },            // TGS冊数（3・6・9・12月号のみ）
     チェックボックス_0: { value: master['チェックボックス']?.value || [] },     // 遅
     チェックボックス_1: { value: master['チェックボックス_0']?.value || [] },   // ラック交換
     チェックボックス_2: { value: master['チェックボックス_1']?.value || [] },   // 定休日
@@ -243,15 +266,17 @@ async function preview() {
     const withGroup = masterRecords.filter(r => r['文字列__1行__11']?.value).length;
     log(`設置店マスタ: ${masterRecords.length}件（グループ設定済み: ${withGroup}件）`, 'success');
 
-    // MAP月のみ店舗のフィルタリング
+    // 「MAP月のみ」店舗のフィルタリング
+    // ★TGS（3・6・9・12月号）もMAPと同じ店に配るので、TGS月にもこの店舗を作る
     const mapOnlyCount = masterRecords.filter(r => r['ドロップダウン_1']?.value === 'MAP月のみ').length;
-    const currentIsMap = isMapMonth(workMonth);
-    if (!currentIsMap && mapOnlyCount > 0) {
+    const currentIsSub = isSubMonth(workMonth);
+    const subName = isMapMonth(workMonth) ? 'MAP月（2・5・8・11月号）' : 'TGS月（3・6・9・12月号）';
+    if (!currentIsSub && mapOnlyCount > 0) {
       const beforeCount = masterRecords.length;
       masterRecords = masterRecords.filter(r => r['ドロップダウン_1']?.value !== 'MAP月のみ');
-      log(`📅 ${workMonth}はMAP月外（2・5・8・11月号以外）→ MAP月のみ店舗 ${beforeCount - masterRecords.length}件を除外`, 'warn');
-    } else if (currentIsMap) {
-      log(`📅 ${workMonth}はMAP月（2・5・8・11月号）→ MAP月のみ店舗 ${mapOnlyCount}件も含めて作成`, 'info');
+      log(`📅 ${workMonth}はMAPもTGSも無い号 → MAP月のみ店舗 ${beforeCount - masterRecords.length}件を除外`, 'warn');
+    } else if (currentIsSub) {
+      log(`📅 ${workMonth}は${subName} → MAP月のみ店舗 ${mapOnlyCount}件も含めて作成`, 'info');
     }
 
     setProgress(30);

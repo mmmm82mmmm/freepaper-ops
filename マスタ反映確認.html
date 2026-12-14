@@ -151,7 +151,7 @@ const M = { id:'文字列__1行__0', name:'文字列__1行__2', nabon:'数値_4'
             genre:'文字列__1行__1', bldg:'文字列__1行__3', floor:'文字列__1行__4',
             time:'文字列__1行__5', jo:'文字列__1行__7', chome:'文字列__1行__8',
             place:'文字列__1行__9', group:'文字列__1行__11', comment:'文字列__複数行__0',
-            order:'数値_2', map:'数値_3',
+            order:'数値_2', map:'数値_3', tgs:'数値_0',
             rack:'チェックボックス_0', teikyu:'チェックボックス_1',
             refill:'チェックボックス_2', pop:'チェックボックス_3', bundle:'チェックボックス_4',
             route:'ドロップダウン_0', freq:'ドロップダウン_1' };
@@ -656,7 +656,8 @@ const EDIT_FIELDS = [
 
   { sec:'作業の設定' },
   { k:'nabon', label:'通常納本数', type:'number' },
-  { k:'map',   label:'MAP冊数',   type:'number' },
+  { k:'map',   label:'MAP冊数',   type:'number', hint:'2・5・8・11月号に配ります' },
+  { k:'tgs',   label:'TGS冊数',   type:'number', hint:'トラベルガイドSAPPORO。3・6・9・12月号に配ります。空ならMAP冊数と同数で作られます' },
   { k:'freq',  label:'納本頻度',  type:'select' },
   { k:'time',  label:'時間指定',  type:'text' },
   { k:'osoi',  label:'遅',        type:'check' },
@@ -676,6 +677,12 @@ const EDIT_FIELDS = [
 function isMapMonth(month) {
   const x = String(month || '').match(/(\d{4})年(\d{1,2})月号/);
   return !!x && [2, 5, 8, 11].includes(parseInt(x[2]));
+}
+
+/* TGS（トラベルガイドSAPPORO）は3・6・9・12月号だけ配る */
+function isTgsMonth(month) {
+  const x = String(month || '').match(/(\d{4})年(\d{1,2})月号/);
+  return !!x && [3, 6, 9, 12].includes(parseInt(x[2]));
 }
 
 /* チェックボックスの選択肢も実データから集める（kintoneに無い値は書き込めないため） */
@@ -808,6 +815,14 @@ async function saveMasterEdit() {
         const mapv = String(after.map ?? mrec[M.map]?.value ?? '').trim();
         nPatch['数値_3'] = { value: (freq === FREQ_MAP_ISSUE_ONLY && !isMapMonth(data.month))
           ? '0' : String(parseFloat(mapv) || 0) };
+      }
+      // TGS冊数も発行月のルールがある。配らない号は必ず0にする
+      if (M.tgs in mPatch || M.map in mPatch) {
+        const tgsv = String(after.tgs ?? mrec[M.tgs]?.value ?? '').trim();
+        const mapv2 = String(after.map ?? mrec[M.map]?.value ?? '').trim();
+        // マスタのTGS冊数が空なら、MAPと同数として扱う
+        const base = tgsv !== '' ? tgsv : mapv2;
+        nPatch['数値_5'] = { value: isTgsMonth(data.month) ? String(parseFloat(base) || 0) : '0' };
       }
       // 住所は「条-丁目」に組み立て直す
       if (M.jo in mPatch || M.chome in mPatch) {

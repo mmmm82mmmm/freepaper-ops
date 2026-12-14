@@ -72,7 +72,7 @@
       <select id="monthSelect"></select>
       <p class="note">📅 通常は配本中・次回配本予定の月号を選択（デフォルトは翌月号）</p>
       <p class="note">📈 通常納本数≤11冊 &amp; 2・3ヶ月前の戻り率≤30% の店舗は +3冊（上限11冊）</p>
-      <p class="note">🔄 2・5・8・11月号以外は「MAP月のみ」店舗を除外</p>
+      <p class="note">🔄 MAP（2・5・8・11月号）もTGS（3・6・9・12月号）も無い号は「MAP月のみ」店舗を除外</p>
     </div>
 
     <div class="step-btns">
@@ -184,6 +184,22 @@ function mapCountFor(master, workMonth) {
   return master['数値_3']?.value || '';
 }
 
+// TGS（トラベルガイドSAPPORO）は3・6・9・12月号だけ配る。MAPと同じ店・同じ冊数。
+function isTgsMonth(workMonth) {
+  const m = String(workMonth || '').match(/(\d{4})年(\d{1,2})月号/);
+  return !!m && [3, 6, 9, 12].includes(parseInt(m[2]));
+}
+function isSubMonth(workMonth) {
+  return isMapMonth(workMonth) || isTgsMonth(workMonth);
+}
+// マスタのTGS冊数（数値_0）が空なら、MAPと同数として扱う
+function tgsCountFor(master, workMonth) {
+  if (!isTgsMonth(workMonth)) return '0';
+  const tgs = (master['数値_0']?.value || '').trim();
+  if (tgs !== '') return tgs;
+  return master['数値_3']?.value || '';
+}
+
 function buildRecord(master, workMonth) {
   const jou = master['文字列__1行__7']?.value || '';
   const chome = master['文字列__1行__8']?.value || '';
@@ -205,6 +221,7 @@ function buildRecord(master, workMonth) {
     数値_1:          { value: parseFloat(master['数値_2']?.value) || 0 },
     数値_2:          { value: master['数値_4']?.value || '' },
     数値_3:          { value: mapCountFor(master, workMonth) },            // MAP冊数（発行月ルール適用）
+    数値_5:          { value: tgsCountFor(master, workMonth) },            // TGS冊数（3・6・9・12月号のみ）
     チェックボックス_0: { value: master['チェックボックス']?.value || [] },
     チェックボックス_1: { value: master['チェックボックス_0']?.value || [] },
     チェックボックス_2: { value: master['チェックボックス_1']?.value || [] },
@@ -242,16 +259,16 @@ async function preview() {
 
     setProgress(30);
 
-    // 3. MAP月フィルタ
+    // 3. MAP月・TGS月フィルタ（TGSもMAPと同じ店に配るので、TGS月は対象に含める）
     let masterTarget = masters;
-    const isMap = isMapMonth(workMonth);
-    if (!isMap) {
+    const isSub = isSubMonth(workMonth);
+    if (!isSub) {
       const before = masterTarget.length;
       masterTarget = masterTarget.filter(r => r['ドロップダウン_1']?.value !== 'MAP月のみ');
       const filtered = before - masterTarget.length;
-      if (filtered > 0) log(`📅 ${workMonth}はMAP月外 → MAP月のみ店舗 ${filtered}件を除外`, 'warn');
+      if (filtered > 0) log(`📅 ${workMonth}はMAPもTGSも無い号 → MAP月のみ店舗 ${filtered}件を除外`, 'warn');
     } else {
-      log(`📅 ${workMonth}はMAP月（2・5・8・11月号）→ MAP月のみ店舗も対象`, 'info');
+      log(`📅 ${workMonth}は${isMapMonth(workMonth) ? 'MAP月（2・5・8・11月号）' : 'TGS月（3・6・9・12月号）'} → MAP月のみ店舗も対象`, 'info');
     }
 
     // 4. マスタにあるが既存月号にない店舗を抽出

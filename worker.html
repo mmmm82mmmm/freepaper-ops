@@ -1085,11 +1085,13 @@ function renderCards() {
 
   updateProgress();
 
-  // 総冊数を集計（通常納本数=数値_2、MAP冊数=数値_3）
-  let totalNabon = 0, totalMap = 0;
+  // 総冊数を集計（通常納本数=数値_2、MAP冊数=数値_3、TGS冊数=数値_5）
+  // TGS（トラベルガイドSAPPORO）は3・6・9・12月号だけ配る。配らない号は0なので何も出ない。
+  let totalNabon = 0, totalMap = 0, totalTgs = 0;
   records.forEach(r => {
     totalNabon += parseFloat(r['数値_2']?.value) || 0;
     totalMap += parseFloat(r['数値_3']?.value) || 0;
+    totalTgs += parseFloat(r['数値_5']?.value) || 0;
   });
 
   const container = document.getElementById('cards-container');
@@ -1110,6 +1112,11 @@ function renderCards() {
       ${totalMap > 0 ? `<div style="display:flex;align-items:baseline;gap:4px;opacity:.9;">
         <span style="font-size:11px;">うちMAP</span>
         <span style="font-size:20px;font-weight:900;line-height:1;">${totalMap}</span>
+        <span style="font-size:12px;font-weight:700;">冊</span>
+      </div>` : ''}
+      ${totalTgs > 0 ? `<div style="display:flex;align-items:baseline;gap:4px;opacity:.9;">
+        <span style="font-size:11px;">うちTGS</span>
+        <span style="font-size:20px;font-weight:900;line-height:1;">${totalTgs}</span>
         <span style="font-size:12px;font-weight:700;">冊</span>
       </div>` : ''}
       <div style="margin-left:auto;font-size:11px;opacity:.85;">${records.length}店舗</div>
@@ -1230,6 +1237,7 @@ function renderCard(r, container) {
   const comment = r['文字列__1行__9']?.value || '';   // コメント
   const nabon = r['数値_2']?.value || '';
   const mapNum = parseFloat(r['数値_3']?.value) || 0;
+  const tgsNum = parseFloat(r['数値_5']?.value) || 0;   // TGS（3・6・9・12月号のみ）
   const rackChange = (r['チェックボックス_1']?.value || []).length > 0;
   const popChange = (r['チェックボックス_3']?.value || []).length > 0;
   const absent1 = r['文字列__1行__11']?.value || '';
@@ -1247,6 +1255,7 @@ function renderCard(r, container) {
   const badges = `
     ${nabon ? `<span style="background:#e8f0ff;color:#1a5cd4;padding:3px 8px;border-radius:4px;font-weight:900;font-size:12px;">📦${nabon}冊</span>` : ''}
     ${mapNum > 0 ? `<span style="background:#fff3e0;color:#c47a0a;padding:3px 8px;border-radius:4px;font-weight:900;font-size:12px;">🗺️MAP${mapNum}冊</span>` : ''}
+    ${tgsNum > 0 ? `<span style="background:#e3f6f0;color:#0a7a5c;padding:3px 8px;border-radius:4px;font-weight:900;font-size:12px;">📘TGS${tgsNum}冊</span>` : ''}
     ${rackChange ? `<span style="background:#ffebeb;color:#d42020;padding:3px 8px;border-radius:4px;font-weight:900;font-size:12px;">🔧ラック交換</span>` : ''}
     ${popChange ? `<span style="background:#f0e8ff;color:#7a3dc4;padding:3px 8px;border-radius:4px;font-weight:900;font-size:12px;">🏷️POP貼替</span>` : ''}
   `;

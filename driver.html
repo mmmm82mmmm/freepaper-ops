@@ -963,6 +963,7 @@ const RECORD_FIELDS = [
   '数値_1',          // ルート順
   '数値_2',          // 通常納本数
   '数値_3',          // MAP冊数
+  '数値_5',          // TGS冊数
   'ドロップダウン',   // ステータス
   'チェックボックス_0', // 遅
   'チェックボックス_1', // ラック交換
@@ -1371,6 +1372,10 @@ function renderRoute() {
     const todoMapBooks = records
       .filter(r => getStatus(r) === '未着手')
       .reduce((s, r) => s + (parseFloat(r['数値_3']?.value) || 0), 0);
+    // 未着手店舗のTGS冊数合計
+    const todoTgsBooks = records
+      .filter(r => getStatus(r) === '未着手')
+      .reduce((s, r) => s + tgsNumOf(r), 0);
 
     // 未着手店舗のラック交換・POP交換件数
     const todoRack = records.filter(r => getStatus(r) === '未着手' && (r['チェックボックス_1']?.value || []).length > 0).length;
@@ -1398,6 +1403,7 @@ function renderRoute() {
               ${bundleBadge(r, parseInt(nabon) || 0, '1px 6px')}
               ${timeBadge(r, '1px 6px')}
               ${mapNum > 0 ? `<span style="background:#fff3e0;color:#c47a0a;padding:1px 6px;border-radius:3px;font-weight:700;font-size:10px;">🗺️MAP${mapNum}冊</span>` : ''}
+              ${tgsBadge(tgsNumOf(r), '1px 6px')}
               ${rackChange ? `<span style="background:#ffebeb;color:#d42020;padding:1px 6px;border-radius:3px;font-weight:700;font-size:10px;">🔧ラック交換</span>` : ''}
               ${popChange ? `<span style="background:#f0e8ff;color:#7a3dc4;padding:1px 6px;border-radius:3px;font-weight:700;font-size:10px;">🏷️POP貼替</span>` : ''}
             </div>
@@ -1413,7 +1419,7 @@ function renderRoute() {
           <div class="route-stats">
             <span class="route-stat-done">✓${done}</span>
             <span class="route-stat-absent">不在${absent}</span>
-            <span class="route-stat-todo">未${todo}${todoBooks > 0 ? `<span style="font-size:10px;color:var(--blue);font-weight:700;margin-left:3px">📦${todoBooks}冊</span>` : ''}${todoMapBooks > 0 ? `<span style="font-size:10px;color:#c47a0a;font-weight:700;margin-left:3px">🗺️マップ${todoMapBooks}冊</span>` : ''}${todoRack > 0 ? `<span style="font-size:10px;color:#d42020;font-weight:700;margin-left:3px">🔧${todoRack}</span>` : ''}${todoPop > 0 ? `<span style="font-size:10px;color:#7a3dc4;font-weight:700;margin-left:3px">🏷️${todoPop}</span>` : ''}</span>
+            <span class="route-stat-todo">未${todo}${todoBooks > 0 ? `<span style="font-size:10px;color:var(--blue);font-weight:700;margin-left:3px">📦${todoBooks}冊</span>` : ''}${todoMapBooks > 0 ? `<span style="font-size:10px;color:#c47a0a;font-weight:700;margin-left:3px">🗺️マップ${todoMapBooks}冊</span>` : ''}${todoTgsBooks > 0 ? `<span style="font-size:10px;color:#0a7a5c;font-weight:700;margin-left:3px">📘TGS${todoTgsBooks}冊</span>` : ''}${todoRack > 0 ? `<span style="font-size:10px;color:#d42020;font-weight:700;margin-left:3px">🔧${todoRack}</span>` : ''}${todoPop > 0 ? `<span style="font-size:10px;color:#7a3dc4;font-weight:700;margin-left:3px">🏷️${todoPop}</span>` : ''}</span>
           </div>
           <div class="route-toggle" id="toggle-${route}">${openRoutes.has(route) ? '▲' : '▼'}</div>
         </div>
@@ -1901,6 +1907,13 @@ function timeBadge(r, pad) {
   if (!t) return '';
   return `<span style="background:#fde8e8;color:#b01818;padding:${pad};border-radius:3px;font-weight:900;font-size:10px;">⏰${escDrv(t)}</span>`;
 }
+// TGS（トラベルガイドSAPPORO）。3・6・9・12月号だけ配る冊子。
+// 配らない号は冊数が0なので、何も出ない。
+function tgsNumOf(r) { return parseInt(r['数値_5']?.value) || 0; }
+function tgsBadge(n, pad, size) {
+  if (!n) return '';
+  return `<span style="background:#e3f6f0;color:#0a7a5c;padding:${pad};border-radius:3px;font-weight:700;font-size:${size || '10px'};">📘TGS${n}冊</span>`;
+}
 
 function autoAssign(workerName, justAssigned = new Set()) {
   // 作業者の車番号を取得
@@ -2164,6 +2177,7 @@ function renderLeftover(alreadyAssigned) {
           ${timeBadge(r, '2px 6px')}
           <span style="font-size:10px;color:#1a5cd4;font-weight:700;background:#e8f0ff;padding:2px 6px;border-radius:4px;">📦${nabon}冊</span>
           ${mapN > 0 ? `<span style="font-size:10px;color:#c47a0a;font-weight:700;background:#fff3e0;padding:2px 6px;border-radius:4px;">🗺️MAP${mapN}冊</span>` : ''}
+          ${tgsBadge(tgsNumOf(r), '2px 6px')}
           <span style="font-size:14px;font-weight:900;">${escDrv(r['文字列__1行__1']?.value || '')}</span>
           <button onclick="openShopEdit2('${recId}')" style="margin-left:auto;padding:3px 8px;background:#fff;color:#555;border:1px solid var(--border);border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;">✏️修正</button>
         </div>
@@ -2635,6 +2649,8 @@ const SE2 = [
   { k:'deliver', label:'納本数',     n:'数値',            m:null,              type:'number',
     hint:'作業者の入力欄に出る初期値。今月分にしかありません' },
   { k:'map',     label:'MAP冊数',    n:'数値_3',          m:'数値_3',          type:'number' },
+  { k:'tgs',     label:'TGS冊数',    n:'数値_5',          m:'数値_0',          type:'number',
+    hint:'トラベルガイドSAPPORO。3・6・9・12月号だけ配ります' },
   { k:'time',    label:'時間指定',   n:'文字列__1行__17', m:'文字列__1行__5',  type:'text' },
   { k:'osoi',    label:'遅',         n:'チェックボックス_0', m:'チェックボックス',   type:'check' },
   { k:'rack',    label:'ラック交換', n:'チェックボックス_1', m:'チェックボックス_0', type:'check' },
@@ -3426,6 +3442,7 @@ function renderAssign() {
               ${bundleBadge(r, parseInt(nabonNum) || 0, '1px 5px')}
               ${timeBadge(r, '1px 5px')}
               ${mapNum && parseFloat(mapNum) > 0 ? `<span style="background:#fff3e0;color:#c47a0a;padding:1px 5px;border-radius:3px;font-weight:700;font-size:10px;">🗺️MAP${mapNum}冊</span>` : ''}
+              ${tgsBadge(tgsNumOf(r), '1px 5px')}
               ${rackChange ? `<span style="background:#ffebeb;color:#d42020;padding:1px 5px;border-radius:3px;font-weight:700;font-size:10px;">🔧ラック交換</span>` : ''}
               ${popChange ? `<span style="background:#f0e8ff;color:#7a3dc4;padding:1px 5px;border-radius:3px;font-weight:700;font-size:10px;">🏷️POP貼替</span>` : ''}
             </div>
@@ -3455,6 +3472,7 @@ function renderAssign() {
     const absentOnly = groupRecs.filter(r => r['ドロップダウン']?.value === '不在').length;
     const nabonTodo = todoRecs.reduce((s, r) => s + (parseInt(r['数値_2']?.value) || 0), 0);
     const mapTodo   = todoRecs.reduce((s, r) => s + (parseInt(r['数値_3']?.value) || 0), 0);
+    const tgsTodo   = todoRecs.reduce((s, r) => s + tgsNumOf(r), 0);
     const rackTodo  = todoRecs.filter(r => (r['チェックボックス_1']?.value || []).length > 0).length;
     const popTodo   = todoRecs.filter(r => (r['チェックボックス_3']?.value || []).length > 0).length;
 
@@ -3476,7 +3494,7 @@ function renderAssign() {
         <div class="assign-group-header" onclick="toggleGroupDetail('detail-${g}')" style="cursor:pointer;">
           <div class="assign-group-code">${g}${isOsoiGroup(g) ? OSOI_TAG : ''}${virtualBadge}</div>
           <div style="flex:1">
-            <div class="assign-group-info"><span style="font-size:1.4em;font-weight:900;color:var(--ink);">${count}件</span> ${doneOnly > 0 ? `完了${doneOnly}/` : ''}${absentOnly > 0 ? `<span style="color:var(--amber);font-weight:700;">不在${absentOnly}/</span>` : ''}<span style="background:#e8f0ff;color:var(--blue);padding:1px 5px;border-radius:3px;font-weight:900;margin-right:3px;font-size:1.4em;">📦${nabonTodo}冊</span>${bundleHead}${mapTodo > 0 ? `<span style="background:#fff3e0;color:#c47a0a;padding:1px 5px;border-radius:3px;font-weight:900;margin-right:3px;">🗺️MAP${mapTodo}冊</span>` : ''}${rackTodo > 0 ? `<span style="background:#ffebeb;color:#d42020;padding:1px 5px;border-radius:3px;font-weight:900;margin-right:3px;">🔧${rackTodo}</span>` : ''}${popTodo > 0 ? `<span style="background:#f0e8ff;color:#7a3dc4;padding:1px 5px;border-radius:3px;font-weight:900;margin-right:3px;">🏷️${popTodo}</span>` : ''}${groupClosed[g] ? ` <span style="color:var(--amber);font-size:10px;">🚫定休${groupClosed[g]}件除外</span>` : ''}</div>
+            <div class="assign-group-info"><span style="font-size:1.4em;font-weight:900;color:var(--ink);">${count}件</span> ${doneOnly > 0 ? `完了${doneOnly}/` : ''}${absentOnly > 0 ? `<span style="color:var(--amber);font-weight:700;">不在${absentOnly}/</span>` : ''}<span style="background:#e8f0ff;color:var(--blue);padding:1px 5px;border-radius:3px;font-weight:900;margin-right:3px;font-size:1.4em;">📦${nabonTodo}冊</span>${bundleHead}${mapTodo > 0 ? `<span style="background:#fff3e0;color:#c47a0a;padding:1px 5px;border-radius:3px;font-weight:900;margin-right:3px;">🗺️MAP${mapTodo}冊</span>` : ''}${tgsTodo > 0 ? `<span style="background:#e3f6f0;color:#0a7a5c;padding:1px 5px;border-radius:3px;font-weight:900;margin-right:3px;">📘TGS${tgsTodo}冊</span>` : ''}${rackTodo > 0 ? `<span style="background:#ffebeb;color:#d42020;padding:1px 5px;border-radius:3px;font-weight:900;margin-right:3px;">🔧${rackTodo}</span>` : ''}${popTodo > 0 ? `<span style="background:#f0e8ff;color:#7a3dc4;padding:1px 5px;border-radius:3px;font-weight:900;margin-right:3px;">🏷️${popTodo}</span>` : ''}${groupClosed[g] ? ` <span style="color:var(--amber);font-size:10px;">🚫定休${groupClosed[g]}件除外</span>` : ''}</div>
             ${timedLine}
             <div style="margin-top:2px">${routeCarLabel}</div>
           </div>

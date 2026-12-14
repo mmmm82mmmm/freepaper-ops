@@ -184,11 +184,23 @@ const APP    = 269;
 // 束の数え方（実際のシフト表の数値から確認したルール）
 //   FreeC … 1束25冊。ルートごとに束ねてから合計する
 //   MAP   … 1束50冊。冊数を合計してから束ねる
+//   TGS   … MAPと同じ数え方にしてあります。違う場合はこの数字を直してください
 const FREEC_PER_BUNDLE = 25;
 const MAP_PER_BUNDLE   = 50;
+const TGS_PER_BUNDLE   = 50;
 const TIMES = ['13:00〜', '15:30〜', '18:00〜'];
 const CARS  = ['1号車', '2号車'];
 const DAYS  = 4;
+
+// MAPは2・5・8・11月号、TGS（トラベルガイドSAPPORO）は3・6・9・12月号。
+// 同じ号に両方が出ることはないので、1つの欄でどちらかを表す。
+function isTgsMonth(m) {
+  const x = String(m || '').match(/(\d{4})年(\d{1,2})月号/);
+  return !!x && [3, 6, 9, 12].includes(parseInt(x[2]));
+}
+function subName()      { return isTgsMonth(currentMonth) ? 'TGS' : 'MAP'; }
+function subField()     { return isTgsMonth(currentMonth) ? '数値_5' : '数値_3'; }
+function subPerBundle() { return isTgsMonth(currentMonth) ? TGS_PER_BUNDLE : MAP_PER_BUNDLE; }
 
 const F = {
   month:  '文字列__1行_',
@@ -214,7 +226,7 @@ const val = (r,k) => (r[k]?.value ?? '').toString().trim();
 const num = (r,k) => parseFloat(r[k]?.value) || 0;
 const isOsoi = r => ((r[F.osoi]?.value) || []).length > 0;
 const bFreeC = n => Math.ceil(n / FREEC_PER_BUNDLE);
-const bMap   = n => Math.ceil(n / MAP_PER_BUNDLE);
+const bMap   = n => Math.ceil(n / subPerBundle());
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const q = s => JSON.stringify(String(s)).replace(/"/g, '&quot;');
 const monthSuffix = m => { const x = (m||'').match(/(\d{4})年(\d{1,2})月号/); return x ? `_${x[1]}_${x[2]}` : ''; };
@@ -302,8 +314,9 @@ function aggregate() {
     if (!m[k]) m[k] = { key:k, base:route, osoi:isOsoi(r), nabon:0, map:0,
                         rest:0, restMap:0, stores:0, restStores:0 };
     const d = m[k];
-    d.stores++; d.nabon += num(r, F.nabon); d.map += num(r, F.map);
-    if (val(r, F.status) !== '完了') { d.restStores++; d.rest += num(r, F.nabon); d.restMap += num(r, F.map); }
+    const subF = subField();
+    d.stores++; d.nabon += num(r, F.nabon); d.map += num(r, subF);
+    if (val(r, F.status) !== '完了') { d.restStores++; d.rest += num(r, F.nabon); d.restMap += num(r, subF); }
   });
   routeAgg = Object.values(m).sort((a,b) =>
     a.base !== b.base ? a.base.localeCompare(b.base,'ja') : (a.osoi ? 1 : -1));
@@ -429,10 +442,10 @@ function renderNeed() {
       <div class="section-title">ルート別 必要数</div>
       <div class="section-note">
         車に積む束数です。FreeC は 1束 ${FREEC_PER_BUNDLE}冊 でルートごとに束ね、
-        MAP は 1束 ${MAP_PER_BUNDLE}冊 で合計してから束ねます。
+        ${subName()} は 1束 ${subPerBundle()}冊 で合計してから束ねます。
       </div>
       <table>
-        <thead><tr><th>ルート</th><th>店舗</th><th>束数</th><th>冊数</th><th>MAP冊数</th></tr></thead>
+        <thead><tr><th>ルート</th><th>店舗</th><th>束数</th><th>冊数</th><th>${subName()}冊数</th></tr></thead>
         <tbody>
           ${routeAgg.map(d => `<tr class="${d.osoi?'osoi':''} ${d.nabon===0?'zero':''}">
             <td><strong>${esc(d.key)}</strong></td>
@@ -449,7 +462,7 @@ function renderNeed() {
       </table>
       <div class="kpi-row">
         <span>FreeC <b>${totalB.toLocaleString()}</b> 束 / <b>${totalNabon.toLocaleString()}</b> 冊</span>
-        <span>MAP <b>${bMap(totalMap).toLocaleString()}</b> 束 / <b>${totalMap.toLocaleString()}</b> 冊</span>
+        <span>${subName()} <b>${bMap(totalMap).toLocaleString()}</b> 束 / <b>${totalMap.toLocaleString()}</b> 冊</span>
       </div>
     </div>
 
@@ -461,7 +474,7 @@ function renderNeed() {
       </div>
       ${!doneAny ? `<div class="note">まだ1店舗も完了していないため、全ルートがそのまま残りとして出ます。作業開始後にご覧ください。</div>` : `
       <table>
-        <thead><tr><th>ルート</th><th>残り店舗</th><th>残り束数</th><th>残り冊数</th><th>MAP冊数</th></tr></thead>
+        <thead><tr><th>ルート</th><th>残り店舗</th><th>残り束数</th><th>残り冊数</th><th>${subName()}冊数</th></tr></thead>
         <tbody>
           ${routeAgg.filter(d => d.restStores > 0).map(d => `<tr class="${d.osoi?'osoi':''}">
             <td><strong>${esc(d.key)}残り</strong></td>
@@ -611,7 +624,7 @@ function carCell(si, ci) {
     <div class="sum">
       人数 ${(c.sup ? 1 : 0) + c.members.length} 人<br>
       FreeC <strong>${t.fb}</strong> 束（${t.fc.toLocaleString()} 冊）<br>
-      MAP <strong>${t.mb}</strong> 束（${t.mc.toLocaleString()} 冊）
+      ${subName()} <strong>${t.mb}</strong> 束（${t.mc.toLocaleString()} 冊）
       ${t.manual ? '<br><span style="color:var(--amber)">＋案内所（手集計）</span>' : ''}
     </div>
   </div>`;
@@ -708,7 +721,7 @@ function printDay(d, idx) {
         <div class="rt">${(c.routes || []).map(r => `<span>${esc(r)}</span>`).join('')}</div>
         <div class="load">
           FreeC ${tt.fb}束 <small>(${tt.fc.toLocaleString()}冊)</small>　
-          MAP ${tt.mb}束 <small>(${tt.mc.toLocaleString()}冊)</small>
+          ${subName()} ${tt.mb}束 <small>(${tt.mc.toLocaleString()}冊)</small>
           ${tt.manual ? '　<small>＋案内所</small>' : ''}
           <small style="float:right">${(c.sup?1:0)+c.members.length}人</small>
         </div>
@@ -740,7 +753,7 @@ function printNeed() {
   const rest = routeAgg.filter(d => d.restStores > 0);
   const half = Math.ceil(rows.length / 2);
   const tbl = list => `<table class="ptable">
-    <thead><tr><th>ルート</th><th>束数</th><th>冊数</th><th>MAP</th></tr></thead>
+    <thead><tr><th>ルート</th><th>束数</th><th>冊数</th><th>${subName()}</th></tr></thead>
     <tbody>${list.map(d => `<tr><td><strong>${esc(d.key)}</strong></td>
       <td>${bFreeC(d.nabon)}</td><td>${d.nabon.toLocaleString()}</td>
       <td>${d.map.toLocaleString()}</td></tr>`).join('')}</tbody></table>`;
@@ -748,7 +761,7 @@ function printNeed() {
   return `<div class="psheet">
     <div class="ph">
       <div class="t">ルート別 必要数</div>
-      <div class="r">${esc(currentMonth)}　FreeC 1束${FREEC_PER_BUNDLE}冊（ルートごとに束ねる）／ MAP 1束${MAP_PER_BUNDLE}冊（合計してから束ねる）</div>
+      <div class="r">${esc(currentMonth)}　FreeC 1束${FREEC_PER_BUNDLE}冊（ルートごとに束ねる）／ ${subName()} 1束${subPerBundle()}冊（合計してから束ねる）</div>
     </div>
     <div style="display:flex;gap:6mm;flex:1;min-height:0;align-items:flex-start;">
       <div style="flex:1">${tbl(rows.slice(0, half))}</div>
