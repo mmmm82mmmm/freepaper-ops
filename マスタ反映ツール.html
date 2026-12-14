@@ -46,7 +46,8 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
 <div class="container">
   <div class="note" style="margin-top:0">
     設置店マスタで直した内容を、<b>作成済みの月号レコード</b>へ書き写します。<br>
-    対象は <b>束渡し</b>・<b>時間指定</b>・<b>MAP冊数（納本頻度「毎月（MAPは発行月のみ）」の店は発行月以外 0 冊）</b>・<b>TGS冊数（1・4・7・10月号だけ配布。ほかの号は 0 冊）</b> の 4 つだけです。
+    対象は <b>束渡し</b>・<b>時間指定</b>・<b>MAP冊数</b>・<b>TGS冊数</b> の 4 つだけです。<br>
+    MAP・TGS は、納本頻度「毎月（MAPは発行月のみ）」の店だけ発行月以外を 0 冊にします（MAP は 2・5・8・11月号、TGS は 1・4・7・10月号）。
     ほかの項目（納本数・作業状況など）には触れません。
   </div>
 
@@ -178,8 +179,10 @@ async function check() {
         rec[N.map] = { value: '0' };
         what.push(`MAP：<span class="old">${esc(val(r, N.map))}冊</span> → 0冊`);
       }
-      // TGSは発行月（1・4・7・10月号）だけ配る。ほかの号は必ず0冊にする
-      const tgsWant = tgsOn ? (parseFloat(masterTgs(m)) || 0) : 0;
+      // TGSの配り方はMAPと同じ。納本頻度「毎月（MAPは発行月のみ）」の店だけ、
+      // TGS発行月（1・4・7・10月号）以外を0冊にする。
+      const tgsOff = !tgsOn && val(m, M.freq) === FREQ_MAP_ISSUE_ONLY;
+      const tgsWant = tgsOff ? 0 : (parseFloat(masterTgs(m)) || 0);
       const tgsNow  = parseFloat(val(r, N.tgs)) || 0;
       if (tgsWant !== tgsNow) {
         rec[N.tgs] = { value: String(tgsWant) };
@@ -200,8 +203,8 @@ async function check() {
         ${mapOff ? `${esc(month)}は MAP 発行月ではないので、これらの店の MAP を 0 冊にします。`
                  : `${esc(month)}は MAP 発行月なので、MAP はそのままです。`}
         ${freqCount === 0 ? '<br><b>0件の場合は、ドロップダウンの選択肢名が一字一句同じか確認してください。</b>' : ''}
-        <br>${tgsOn ? `${esc(month)}は <b>TGS 発行月</b>です。マスタのTGS冊数（空ならMAP冊数と同数）に合わせます。`
-                    : `${esc(month)}は TGS 発行月ではないので、TGS は 0 冊にします。`}
+        <br>${tgsOn ? `${esc(month)}は <b>TGS 発行月</b>です。全店のTGS冊数を、マスタのTGS冊数（空ならMAP冊数と同数）に合わせます。`
+                    : `${esc(month)}は TGS 発行月ではないので、納本頻度「${FREQ_MAP_ISSUE_ONLY}」の店だけ TGS を 0 冊にします。`}
       </div>
       ${changes.length ? `<div class="scroll"><table>
         <thead><tr><th>店名</th><th>変わる内容</th></tr></thead>

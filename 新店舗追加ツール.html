@@ -192,9 +192,12 @@ function isTgsMonth(workMonth) {
 function isSubMonth(workMonth) {
   return isMapMonth(workMonth) || isTgsMonth(workMonth);
 }
-// マスタのTGS冊数（数値_0）が空なら、MAPと同数として扱う
+// TGSの配り方はMAPと同じ。納本頻度「毎月（MAPは発行月のみ）」の店だけ、
+// TGS発行月（1・4・7・10月号）以外は0にする。
+// マスタのTGS冊数（数値_0）が空なら、MAPと同数として扱う。
 function tgsCountFor(master, workMonth) {
-  if (!isTgsMonth(workMonth)) return '0';
+  const freq = (master['ドロップダウン_1']?.value || '').trim();
+  if (freq === FREQ_MAP_ISSUE_ONLY && !isTgsMonth(workMonth)) return '0';
   const tgs = (master['数値_0']?.value || '').trim();
   if (tgs !== '') return tgs;
   return master['数値_3']?.value || '';

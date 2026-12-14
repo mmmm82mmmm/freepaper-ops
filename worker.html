@@ -1086,7 +1086,7 @@ function renderCards() {
   updateProgress();
 
   // 総冊数を集計（通常納本数=数値_2、MAP冊数=数値_3、TGS冊数=数値_5）
-  // TGS（トラベルガイドSAPPORO）は1・4・7・10月号だけ配る。配らない号は0なので何も出ない。
+  // TGS（トラベルガイドSAPPORO）。発行は1・4・7・10月号。配らない店は0なので何も出ない。
   let totalNabon = 0, totalMap = 0, totalTgs = 0;
   records.forEach(r => {
     totalNabon += parseFloat(r['数値_2']?.value) || 0;
@@ -1237,7 +1237,7 @@ function renderCard(r, container) {
   const comment = r['文字列__1行__9']?.value || '';   // コメント
   const nabon = r['数値_2']?.value || '';
   const mapNum = parseFloat(r['数値_3']?.value) || 0;
-  const tgsNum = parseFloat(r['数値_5']?.value) || 0;   // TGS（1・4・7・10月号のみ）
+  const tgsNum = parseFloat(r['数値_5']?.value) || 0;   // TGS（トラベルガイドSAPPORO）
   const rackChange = (r['チェックボックス_1']?.value || []).length > 0;
   const popChange = (r['チェックボックス_3']?.value || []).length > 0;
   const absent1 = r['文字列__1行__11']?.value || '';

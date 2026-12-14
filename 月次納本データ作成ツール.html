@@ -205,10 +205,13 @@ function mapCountFor(master, workMonth) {
   return master['数値_3']?.value || '';
 }
 
-// TGSはTGS発行月（1・4・7・10月号）だけ配る。それ以外の号は必ず0。
+// TGSの配り方はMAPと同じ考え方。発行月（1・4・7・10月号）だけがMAPとズレている。
+//   納本頻度「毎月（MAPは発行月のみ）」の店 … TGS発行月だけ配る
+//   それ以外の店（未設定を含む）           … 毎月配る（MAPと同じ扱い）
 // マスタのTGS冊数（数値_0）が空なら、MAPと同数なのでMAP冊数で代用する。
 function tgsCountFor(master, workMonth) {
-  if (!isTgsMonth(workMonth)) return '0';
+  const freq = (master['ドロップダウン_1']?.value || '').trim();
+  if (freq === FREQ_MAP_ISSUE_ONLY && !isTgsMonth(workMonth)) return '0';
   const tgs = (master['数値_0']?.value || '').trim();
   if (tgs !== '') return tgs;
   return master['数値_3']?.value || '';
