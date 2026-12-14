@@ -179,9 +179,11 @@ const FREQ_MAP_ISSUE_ONLY = '毎月（MAPは発行月のみ）';
 // 「MAP月のみ」の店は、その冊子が発行された号にしか回らない。
 // だから発行されていない冊子は必ず0冊（1月号にMAPを積まない）。
 const FREQ_MAP_ONLY = 'MAP月のみ';
-// 発行月だけ配る店か（MAPもTGSも、この2つの頻度が対象）
+// 「TGS月のみ」の店は、TGSの号（1・4・7・10月号）だけ回る。MAPは配らない。
+const FREQ_TGS_ONLY = 'TGS月のみ';
+// 発行月だけ配る店か（発行されていない冊子は必ず0冊にする）
 function isIssueOnly(freq) {
-  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_MAP_ONLY;
+  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
 }
 const N = { month:'文字列__1行_', sid:'文字列__1行__5', name:'文字列__1行__1',
             bldg:'文字列__1行__2', floor:'文字列__1行__3', route:'文字列__1行__4',
@@ -664,7 +666,7 @@ const EDIT_FIELDS = [
   { sec:'作業の設定' },
   { k:'nabon', label:'通常納本数', type:'number' },
   { k:'map',   label:'MAP冊数',   type:'number', hint:'2・5・8・11月号に配ります' },
-  { k:'tgs',   label:'TGS冊数',   type:'number', hint:'トラベルガイドSAPPORO。発行は1・4・7・10月号。配り方はMAPと同じで納本頻度に従います。空ならMAP冊数と同数で作られます' },
+  { k:'tgs',   label:'TGS冊数',   type:'number', hint:'トラベルガイドSAPPORO。発行は1・4・7・10月号。配り方はMAPと同じで納本頻度に従います。空ならMAP冊数と同数で作られます。TGSだけ配る店は納本頻度を「TGS月のみ」に' },
   { k:'freq',  label:'納本頻度',  type:'select' },
   { k:'time',  label:'時間指定',  type:'text' },
   { k:'osoi',  label:'遅',        type:'check' },
@@ -820,8 +822,9 @@ async function saveMasterEdit() {
       if (M.map in mPatch || M.freq in mPatch) {
         const freq = String(after.freq ?? mrec[M.freq]?.value ?? '').trim();
         const mapv = String(after.map ?? mrec[M.map]?.value ?? '').trim();
-        nPatch['数値_3'] = { value: (isIssueOnly(freq) && !isMapMonth(data.month))
-          ? '0' : String(parseFloat(mapv) || 0) };
+        // 「TGS月のみ」の店はMAPを配らないので、どの号でも0冊
+        const mapZero = freq === FREQ_TGS_ONLY || (isIssueOnly(freq) && !isMapMonth(data.month));
+        nPatch['数値_3'] = { value: mapZero ? '0' : String(parseFloat(mapv) || 0) };
       }
       // TGS冊数もMAPと同じ考え方。納本頻度を見てから決める
       if (M.tgs in mPatch || M.map in mPatch || M.freq in mPatch) {

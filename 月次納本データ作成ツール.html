@@ -84,7 +84,7 @@
     <p class="note">※ 設置店マスタの稼働中レコードからこの作業月でレコードを作成します</p>
     <p class="note">📈 通常納本数≤11冊 &amp; 2・3ヶ月前の戻り率≤30% の店舗は自動で+3冊（上限11冊）<br>
     ※ 直前月は戻り未回収のためスキップ（例: 7月号→5月号+4月号で判定）</p>
-    <p class="note">📅 納本頻度=「MAP月のみ」の店舗は 2・5・8・11月号 のみ作成</p>
+    <p class="note">📅 納本頻度=「MAP月のみ」の店舗は 2・5・8・11月号 と 1・4・7・10月号 のみ作成／「TGS月のみ」の店舗は 1・4・7・10月号 のみ作成</p>
   </div>
 
 
@@ -202,12 +202,24 @@ const FREQ_MAP_ISSUE_ONLY = '毎月（MAPは発行月のみ）';
 // 「MAP月のみ」の店は、その冊子が発行された号にしか回らない。
 // だから発行されていない冊子は必ず0冊（1月号にMAPを積まない）。
 const FREQ_MAP_ONLY = 'MAP月のみ';
-// 発行月だけ配る店か（MAPもTGSも、この2つの頻度が対象）
+// 「TGS月のみ」の店は、TGSの号（1・4・7・10月号）だけ回る。MAPは配らない。
+const FREQ_TGS_ONLY = 'TGS月のみ';
+// 発行月だけ配る店か（発行されていない冊子は必ず0冊にする）
 function isIssueOnly(freq) {
-  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_MAP_ONLY;
+  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
+}
+// その号にこの店を回るか（回らない店は、そもそもレコードを作らない）
+//   MAP月のみ … MAPの号（2・5・8・11月号）とTGSの号（1・4・7・10月号）
+//   TGS月のみ … TGSの号（1・4・7・10月号）だけ
+//   それ以外   … 毎月
+function visitsMonth(freq, workMonth) {
+  if (freq === FREQ_TGS_ONLY) return isTgsMonth(workMonth);
+  if (freq === FREQ_MAP_ONLY) return isSubMonth(workMonth);
+  return true;
 }
 function mapCountFor(master, workMonth) {
   const freq = (master['ドロップダウン_1']?.value || '').trim();
+  if (freq === FREQ_TGS_ONLY) return '0';   // TGSだけの店はMAPを配らない
   if (isIssueOnly(freq) && !isMapMonth(workMonth)) return '0';
   return master['数値_3']?.value || '';
 }
@@ -276,18 +288,20 @@ async function preview() {
     const withGroup = masterRecords.filter(r => r['文字列__1行__11']?.value).length;
     log(`設置店マスタ: ${masterRecords.length}件（グループ設定済み: ${withGroup}件）`, 'success');
 
-    // 「MAP月のみ」店舗のフィルタリング
-    // ★TGS（1・4・7・10月号）もMAPと同じ店に配るので、TGS月にもこの店舗を作る
-    const mapOnlyCount = masterRecords.filter(r => r['ドロップダウン_1']?.value === FREQ_MAP_ONLY).length;
-    const currentIsSub = isSubMonth(workMonth);
-    const subName = isMapMonth(workMonth) ? 'MAP月（2・5・8・11月号）' : 'TGS月（1・4・7・10月号）';
-    if (!currentIsSub && mapOnlyCount > 0) {
-      const beforeCount = masterRecords.length;
-      masterRecords = masterRecords.filter(r => r['ドロップダウン_1']?.value !== FREQ_MAP_ONLY);
-      log(`📅 ${workMonth}はMAPもTGSも無い号 → MAP月のみ店舗 ${beforeCount - masterRecords.length}件を除外`, 'warn');
-    } else if (currentIsSub) {
-      log(`📅 ${workMonth}は${subName} → MAP月のみ店舗 ${mapOnlyCount}件も含めて作成`, 'info');
-    }
+    // 「MAP月のみ」「TGS月のみ」店舗のフィルタリング
+    //   MAP月のみ … MAPの号とTGSの号に回る（TGSもMAPと同じ店に配るため）
+    //   TGS月のみ … TGSの号だけに回る
+    const freqOf = r => (r['ドロップダウン_1']?.value || '').trim();
+    const mapOnlyCount = masterRecords.filter(r => freqOf(r) === FREQ_MAP_ONLY).length;
+    const tgsOnlyCount = masterRecords.filter(r => freqOf(r) === FREQ_TGS_ONLY).length;
+    const beforeCount = masterRecords.length;
+    masterRecords = masterRecords.filter(r => visitsMonth(freqOf(r), workMonth));
+    const skipped = beforeCount - masterRecords.length;
+    const subName = isMapMonth(workMonth) ? 'MAP月（2・5・8・11月号）'
+                  : isTgsMonth(workMonth) ? 'TGS月（1・4・7・10月号）'
+                  : 'MAPもTGSも無い号';
+    log(`📅 ${workMonth}は${subName}（MAP月のみ${mapOnlyCount}件・TGS月のみ${tgsOnlyCount}件のうち ${skipped}件を除外）`,
+        skipped > 0 ? 'warn' : 'info');
 
     setProgress(30);
 
