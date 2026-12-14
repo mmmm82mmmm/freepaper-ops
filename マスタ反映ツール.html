@@ -47,7 +47,7 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
   <div class="note" style="margin-top:0">
     設置店マスタで直した内容を、<b>作成済みの月号レコード</b>へ書き写します。<br>
     対象は <b>束渡し</b>・<b>時間指定</b>・<b>MAP冊数</b>・<b>TGS冊数</b> の 4 つだけです。<br>
-    MAP・TGS は、納本頻度「毎月（MAPは発行月のみ）」の店だけ発行月以外を 0 冊にします（MAP は 2・5・8・11月号、TGS は 1・4・7・10月号）。
+    MAP・TGS は、納本頻度が「毎月（MAPは発行月のみ）」「MAP月のみ」の店だけ、発行月以外を 0 冊にします（MAP は 2・5・8・11月号、TGS は 1・4・7・10月号）。
     ほかの項目（納本数・作業状況など）には触れません。
   </div>
 
@@ -81,6 +81,13 @@ const N = { month:'文字列__1行_', sid:'文字列__1行__5', name:'文字列_
             bundle:'チェックボックス_4', time:'文字列__1行__17' };
 
 const FREQ_MAP_ISSUE_ONLY = '毎月（MAPは発行月のみ）';
+// 「MAP月のみ」の店は、その冊子が発行された号にしか回らない。
+// だから発行されていない冊子は必ず0冊（1月号にMAPを積まない）。
+const FREQ_MAP_ONLY = 'MAP月のみ';
+// 発行月だけ配る店か（MAPもTGSも、この2つの頻度が対象）
+function isIssueOnly(freq) {
+  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_MAP_ONLY;
+}
 const INVALID = new Set(['', 'なし', 'ナシ', '無し', '-', '―', '－']);
 
 let plan = null;
@@ -175,13 +182,13 @@ async function check() {
         rec[N.time] = { value: mt };
         what.push(`時間指定：<span class="old">${esc(nt) || '(空)'}</span> → ${esc(mt) || '(空)'}`);
       }
-      if (mapOff && val(m, M.freq) === FREQ_MAP_ISSUE_ONLY && (parseFloat(val(r, N.map)) || 0) !== 0) {
+      if (mapOff && isIssueOnly(val(m, M.freq)) && (parseFloat(val(r, N.map)) || 0) !== 0) {
         rec[N.map] = { value: '0' };
         what.push(`MAP：<span class="old">${esc(val(r, N.map))}冊</span> → 0冊`);
       }
       // TGSの配り方はMAPと同じ。納本頻度「毎月（MAPは発行月のみ）」の店だけ、
       // TGS発行月（1・4・7・10月号）以外を0冊にする。
-      const tgsOff = !tgsOn && val(m, M.freq) === FREQ_MAP_ISSUE_ONLY;
+      const tgsOff = !tgsOn && isIssueOnly(val(m, M.freq));
       const tgsWant = tgsOff ? 0 : (parseFloat(masterTgs(m)) || 0);
       const tgsNow  = parseFloat(val(r, N.tgs)) || 0;
       if (tgsWant !== tgsNow) {

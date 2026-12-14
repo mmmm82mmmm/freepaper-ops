@@ -178,9 +178,16 @@ async function getAll(appId, token, query) {
 // 納本頻度「毎月（MAPは発行月のみ）」の店は、MAP発行月（2・5・8・11月号）以外は MAP を配らない。
 // FreeC は毎月配るので、店舗レコード自体は作る。MAP冊数を 0 にすれば各画面の MAP 表示は自動で消える。
 const FREQ_MAP_ISSUE_ONLY = '毎月（MAPは発行月のみ）';
+// 「MAP月のみ」の店は、その冊子が発行された号にしか回らない。
+// だから発行されていない冊子は必ず0冊（1月号にMAPを積まない）。
+const FREQ_MAP_ONLY = 'MAP月のみ';
+// 発行月だけ配る店か（MAPもTGSも、この2つの頻度が対象）
+function isIssueOnly(freq) {
+  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_MAP_ONLY;
+}
 function mapCountFor(master, workMonth) {
   const freq = (master['ドロップダウン_1']?.value || '').trim();
-  if (freq === FREQ_MAP_ISSUE_ONLY && !isMapMonth(workMonth)) return '0';
+  if (isIssueOnly(freq) && !isMapMonth(workMonth)) return '0';
   return master['数値_3']?.value || '';
 }
 
@@ -197,7 +204,7 @@ function isSubMonth(workMonth) {
 // マスタのTGS冊数（数値_0）が空なら、MAPと同数として扱う。
 function tgsCountFor(master, workMonth) {
   const freq = (master['ドロップダウン_1']?.value || '').trim();
-  if (freq === FREQ_MAP_ISSUE_ONLY && !isTgsMonth(workMonth)) return '0';
+  if (isIssueOnly(freq) && !isTgsMonth(workMonth)) return '0';
   const tgs = (master['数値_0']?.value || '').trim();
   if (tgs !== '') return tgs;
   return master['数値_3']?.value || '';
@@ -267,7 +274,7 @@ async function preview() {
     const isSub = isSubMonth(workMonth);
     if (!isSub) {
       const before = masterTarget.length;
-      masterTarget = masterTarget.filter(r => r['ドロップダウン_1']?.value !== 'MAP月のみ');
+      masterTarget = masterTarget.filter(r => r['ドロップダウン_1']?.value !== FREQ_MAP_ONLY);
       const filtered = before - masterTarget.length;
       if (filtered > 0) log(`📅 ${workMonth}はMAPもTGSも無い号 → MAP月のみ店舗 ${filtered}件を除外`, 'warn');
     } else {

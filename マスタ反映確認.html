@@ -176,6 +176,13 @@ const MAP_TO_MONTH = [
   { m:'bundle',n:'チェックボックス_4', label:'束渡し', chk:true },
 ];
 const FREQ_MAP_ISSUE_ONLY = '毎月（MAPは発行月のみ）';
+// 「MAP月のみ」の店は、その冊子が発行された号にしか回らない。
+// だから発行されていない冊子は必ず0冊（1月号にMAPを積まない）。
+const FREQ_MAP_ONLY = 'MAP月のみ';
+// 発行月だけ配る店か（MAPもTGSも、この2つの頻度が対象）
+function isIssueOnly(freq) {
+  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_MAP_ONLY;
+}
 const N = { month:'文字列__1行_', sid:'文字列__1行__5', name:'文字列__1行__1',
             bldg:'文字列__1行__2', floor:'文字列__1行__3', route:'文字列__1行__4',
             group:'文字列__1行__0', nabon:'数値_2', osoi:'チェックボックス_0',
@@ -813,7 +820,7 @@ async function saveMasterEdit() {
       if (M.map in mPatch || M.freq in mPatch) {
         const freq = String(after.freq ?? mrec[M.freq]?.value ?? '').trim();
         const mapv = String(after.map ?? mrec[M.map]?.value ?? '').trim();
-        nPatch['数値_3'] = { value: (freq === FREQ_MAP_ISSUE_ONLY && !isMapMonth(data.month))
+        nPatch['数値_3'] = { value: (isIssueOnly(freq) && !isMapMonth(data.month))
           ? '0' : String(parseFloat(mapv) || 0) };
       }
       // TGS冊数もMAPと同じ考え方。納本頻度を見てから決める
@@ -823,7 +830,7 @@ async function saveMasterEdit() {
         const mapv2 = String(after.map ?? mrec[M.map]?.value ?? '').trim();
         // マスタのTGS冊数が空なら、MAPと同数として扱う
         const base = tgsv !== '' ? tgsv : mapv2;
-        nPatch['数値_5'] = { value: (freq2 === FREQ_MAP_ISSUE_ONLY && !isTgsMonth(data.month))
+        nPatch['数値_5'] = { value: (isIssueOnly(freq2) && !isTgsMonth(data.month))
           ? '0' : String(parseFloat(base) || 0) };
       }
       // 住所は「条-丁目」に組み立て直す
