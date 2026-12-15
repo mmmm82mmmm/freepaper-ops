@@ -21,8 +21,9 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--ink)
 .step-note{font-size:11px;color:var(--muted);line-height:1.9;margin-bottom:12px;}
 .btn{padding:10px 18px;font-size:13px;font-weight:900;font-family:inherit;color:#fff;
   background:var(--ink);border:none;border-radius:8px;cursor:pointer;}
-.btn:disabled{background:#bbb;cursor:default;}
 .btn.go{background:var(--green);}
+/* 押せないボタンは必ず灰色にする。.btn.go より後ろに書かないと緑のままになる。 */
+.btn:disabled,.btn.go:disabled{background:#bbb;cursor:default;}
 select{padding:8px;font-size:13px;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:#fafafa;}
 table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;}
 th,td{padding:5px 7px;border-bottom:1px solid var(--border);text-align:left;}
@@ -420,11 +421,20 @@ async function renameApply() {
 // 「MAP月のみ」「TGS月のみ」なのにFreeCを配っている店を「MAP・TGS発行月のみ」に直す。
 // これで毎月のリストに出るようになり、FreeCが毎月届く。MAP・TGSの配り方は変わらない。
 async function freecFixApply() {
-  if (!freecFixPlan || !freecFixPlan.length) return;
+  const box0 = document.getElementById('freec-apply-result');
+  // 黙って何も起きないと原因が分からないので、理由を画面に出す。
+  if (!freecFixPlan) {
+    box0.innerHTML = '<div class="err">先に「🔍 付け替える店を確認」を押してください。</div>';
+    return;
+  }
+  if (!freecFixPlan.length) {
+    box0.innerHTML = '<div class="ok">ボタンで直せる店はありません。</div>';
+    return;
+  }
   if (!confirm(`${freecFixPlan.length} 件の納本頻度を「${FREQ_BOTH_ISSUE}」に変えます。\n`
     + 'FreeCが毎月届くようになります。MAP・TGSの配り方は変わりません。\nよろしいですか？')) return;
   const btn = document.getElementById('btn-freec-apply');
-  const box = document.getElementById('freec-apply-result');
+  const box = box0;
   btn.disabled = true;
   try {
     const all = freecFixPlan.map(x => ({ id: x.id, record: { [M.freq]: { value: x.to } } }));
