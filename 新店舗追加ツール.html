@@ -73,6 +73,7 @@
       <p class="note">📅 通常は配本中・次回配本予定の月号を選択（デフォルトは翌月号）</p>
       <p class="note">📈 通常納本数≤11冊 &amp; 2・3ヶ月前の戻り率≤30% の店舗は +3冊（上限11冊）</p>
       <p class="note">🔄 「MAP月のみ」店舗は 2・5・8・11月号 と 1・4・7・10月号 だけ／「TGS月のみ」店舗は 1・4・7・10月号 だけ対象</p>
+      <p class="note">📭 FreeC・MAP・TGS が全部0冊の店舗は、その号には追加しません（店名をログに出します）</p>
     </div>
 
     <div class="step-btns">
@@ -242,6 +243,16 @@ function tgsCountFor(master, workMonth) {
   return master['数値_3']?.value || '';
 }
 
+// その号に配る冊子が1冊でもあるか。
+// FreeC・MAP・TGS が全部0なら、その号はこの店に行く用事が無いので作らない。
+// FreeC は通常納本数（数値_4）が0以下のときだけ0になる（+3冊ロジックは0を増やさない）。
+function hasSomethingToDeliver(master, workMonth) {
+  const freec = parseFloat(master['数値_4']?.value) || 0;
+  const map   = parseFloat(mapCountFor(master, workMonth)) || 0;
+  const tgs   = parseFloat(tgsCountFor(master, workMonth)) || 0;
+  return freec > 0 || map > 0 || tgs > 0;
+}
+
 function buildRecord(master, workMonth) {
   const jou = master['文字列__1行__7']?.value || '';
   const chome = master['文字列__1行__8']?.value || '';
@@ -304,9 +315,16 @@ async function preview() {
     // 3. MAP月・TGS月フィルタ
     //    MAP月のみ … MAPの号とTGSの号に回る／TGS月のみ … TGSの号だけに回る
     const freqOf = r => (r['ドロップダウン_1']?.value || '').trim();
+    const nameOf = r => r['文字列__1行__2']?.value || '(店名なし)';
     const before = masters.length;
     let masterTarget = masters.filter(r => visitsMonth(freqOf(r), workMonth));
     const filtered = before - masterTarget.length;
+    // 配る冊子が1冊も無い店（FreeC・MAP・TGSが全部0）は、この号に行く用事が無い
+    const skipZero = masterTarget.filter(r => !hasSomethingToDeliver(r, workMonth));
+    masterTarget = masterTarget.filter(r => hasSomethingToDeliver(r, workMonth));
+    if (skipZero.length) {
+      log(`📭 配る冊子が1冊も無いので除外 ${skipZero.length}件：${skipZero.map(nameOf).join('、')}`, 'warn');
+    }
     const subLabel = isMapMonth(workMonth) ? 'MAP月（2・5・8・11月号）'
                    : isTgsMonth(workMonth) ? 'TGS月（1・4・7・10月号）'
                    : 'MAPもTGSも無い号';
