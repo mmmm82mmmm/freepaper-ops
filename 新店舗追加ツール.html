@@ -183,9 +183,29 @@ const FREQ_MAP_ISSUE_ONLY = '毎月（MAPは発行月のみ）';
 const FREQ_MAP_ONLY = 'MAP月のみ';
 // 「TGS月のみ」の店は、TGSの号（1・4・7・10月号）だけ回る。MAPは配らない。
 const FREQ_TGS_ONLY = 'TGS月のみ';
-// 発行月だけ配る店か（発行されていない冊子は必ず0冊にする）
+
+// 毎月回る店は、FreeCが毎月で決まっているので、あとは MAP と TGS をそれぞれ
+// 「毎月」か「発行月だけ」にするかの 2×2＝4通り。
+//   MAP毎月   ／TGS毎月    → 「毎月」（選択肢を増やさない）
+const FREQ_BOTH_ISSUE_ONLY   = '毎月（MAP・TGSは発行月のみ）';     // MAP発行月／TGS発行月
+const FREQ_TGS_ISSUE_ONLY    = '毎月（TGSは発行月のみ）';          // MAP毎月  ／TGS発行月
+const FREQ_MAP_ISSUE_TGS_ALL = '毎月（MAPは発行月のみ、TGSは毎月）'; // MAP発行月／TGS毎月
+// FREQ_MAP_ISSUE_ONLY はTGSが増える前からある古い名前。中身は
+// FREQ_BOTH_ISSUE_ONLY と同じなので、付け替えが済むまで同じ意味として扱う。
+
+// MAPを発行月（2・5・8・11月号）だけ配る店か
+function mapIssueOnly(freq) {
+  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_BOTH_ISSUE_ONLY
+      || freq === FREQ_MAP_ISSUE_TGS_ALL || freq === FREQ_MAP_ONLY;
+}
+// TGSを発行月（1・4・7・10月号）だけ配る店か
+function tgsIssueOnly(freq) {
+  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_BOTH_ISSUE_ONLY
+      || freq === FREQ_TGS_ISSUE_ONLY || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
+}
+// どちらか一方でも発行月だけの店か（画面の説明や件数の表示に使う）
 function isIssueOnly(freq) {
-  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
+  return mapIssueOnly(freq) || tgsIssueOnly(freq);
 }
 // その号にこの店を回るか（回らない店は、そもそもレコードを作らない）
 //   MAP月のみ … MAPの号（2・5・8・11月号）とTGSの号（1・4・7・10月号）
@@ -199,7 +219,7 @@ function visitsMonth(freq, workMonth) {
 function mapCountFor(master, workMonth) {
   const freq = (master['ドロップダウン_1']?.value || '').trim();
   if (freq === FREQ_TGS_ONLY) return '0';   // TGSだけの店はMAPを配らない
-  if (isIssueOnly(freq) && !isMapMonth(workMonth)) return '0';
+  if (mapIssueOnly(freq) && !isMapMonth(workMonth)) return '0';
   return master['数値_3']?.value || '';
 }
 
@@ -216,7 +236,7 @@ function isSubMonth(workMonth) {
 // マスタのTGS冊数（数値_0）が空なら、MAPと同数として扱う。
 function tgsCountFor(master, workMonth) {
   const freq = (master['ドロップダウン_1']?.value || '').trim();
-  if (isIssueOnly(freq) && !isTgsMonth(workMonth)) return '0';
+  if (tgsIssueOnly(freq) && !isTgsMonth(workMonth)) return '0';
   const tgs = (master['数値_0']?.value || '').trim();
   if (tgs !== '') return tgs;
   return master['数値_3']?.value || '';

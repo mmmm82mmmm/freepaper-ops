@@ -47,9 +47,9 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
   <div class="note" style="margin-top:0">
     設置店マスタで直した内容を、<b>作成済みの月号レコード</b>へ書き写します。<br>
     対象は <b>束渡し</b>・<b>時間指定</b>・<b>MAP冊数</b>・<b>TGS冊数</b> の 4 つだけです。<br>
-    MAP・TGS は、納本頻度が「毎月（MAPは発行月のみ）」「MAP月のみ」「TGS月のみ」の店だけ、発行月以外を 0 冊にします（MAP は 2・5・8・11月号、TGS は 1・4・7・10月号）。「TGS月のみ」の店は MAP をどの号でも 0 冊にします。
+    MAP・TGS は、納本頻度で「発行月だけ」になっている冊子を、発行月以外は 0 冊にします（MAP は 2・5・8・11月号、TGS は 1・4・7・10月号）。「TGS月のみ」の店は MAP をどの号でも 0 冊にします。
     ほかの項目（納本数・作業状況など）には触れません。<br>
-    <b>手順1</b> だけは設置店マスタ（268）側に書き込みます。TGS冊数が空の店を埋めるためのもので、最初に一度やれば十分です。
+    <b>手順1・2</b> だけは設置店マスタ（268）側に書き込みます。どちらも最初に一度やれば十分です。
   </div>
 
   <div class="step">
@@ -66,7 +66,20 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
   </div>
 
   <div class="step">
-    <div class="step-title">2. 月号を選んで差分を確認</div>
+    <div class="step-title">2. 納本頻度の名前を新しくする（最初に一度だけ）</div>
+    <div class="step-note">
+      納本頻度「毎月（MAPは発行月のみ）」は、<b>実際にはTGSも発行月のみ</b>です。<br>
+      名前だけを「毎月（MAP・TGSは発行月のみ）」に付け替えます。配り方は何も変わりません。<br>
+      <b>先に kintone の設置店マスタで、納本頻度の選択肢に「毎月（MAP・TGSは発行月のみ）」を追加しておいてください。</b>
+    </div>
+    <button class="btn" id="btn-rename-check" onclick="renameCheck()">🔍 付け替える店を確認</button>
+    <div id="rename-check-result"></div>
+    <button class="btn go" id="btn-rename-apply" onclick="renameApply()" disabled style="margin-top:8px;">✅ 設置店マスタへ書き込む</button>
+    <div id="rename-apply-result"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-title">3. 月号を選んで差分を確認</div>
     <div class="step-note">まだ何も書き込みません。変わる内容を一覧で出します。</div>
     <select id="month-sel"></select>
     <button class="btn" id="btn-check" onclick="check()">🔍 差分を確認</button>
@@ -74,7 +87,7 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
   </div>
 
   <div class="step">
-    <div class="step-title">3. 月号レコードへ書き込む</div>
+    <div class="step-title">4. 月号レコードへ書き込む</div>
     <button class="btn go" id="btn-apply" onclick="apply()" disabled>✅ 月号レコードへ反映</button>
     <div id="apply-result"></div>
   </div>
@@ -100,9 +113,29 @@ const FREQ_MAP_ISSUE_ONLY = '毎月（MAPは発行月のみ）';
 const FREQ_MAP_ONLY = 'MAP月のみ';
 // 「TGS月のみ」の店は、TGSの号（1・4・7・10月号）だけ回る。MAPは配らない。
 const FREQ_TGS_ONLY = 'TGS月のみ';
-// 発行月だけ配る店か（発行されていない冊子は必ず0冊にする）
+
+// 毎月回る店は、FreeCが毎月で決まっているので、あとは MAP と TGS をそれぞれ
+// 「毎月」か「発行月だけ」にするかの 2×2＝4通り。
+//   MAP毎月   ／TGS毎月    → 「毎月」（選択肢を増やさない）
+const FREQ_BOTH_ISSUE_ONLY   = '毎月（MAP・TGSは発行月のみ）';     // MAP発行月／TGS発行月
+const FREQ_TGS_ISSUE_ONLY    = '毎月（TGSは発行月のみ）';          // MAP毎月  ／TGS発行月
+const FREQ_MAP_ISSUE_TGS_ALL = '毎月（MAPは発行月のみ、TGSは毎月）'; // MAP発行月／TGS毎月
+// FREQ_MAP_ISSUE_ONLY はTGSが増える前からある古い名前。中身は
+// FREQ_BOTH_ISSUE_ONLY と同じなので、付け替えが済むまで同じ意味として扱う。
+
+// MAPを発行月（2・5・8・11月号）だけ配る店か
+function mapIssueOnly(freq) {
+  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_BOTH_ISSUE_ONLY
+      || freq === FREQ_MAP_ISSUE_TGS_ALL || freq === FREQ_MAP_ONLY;
+}
+// TGSを発行月（1・4・7・10月号）だけ配る店か
+function tgsIssueOnly(freq) {
+  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_BOTH_ISSUE_ONLY
+      || freq === FREQ_TGS_ISSUE_ONLY || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
+}
+// どちらか一方でも発行月だけの店か（画面の説明や件数の表示に使う）
 function isIssueOnly(freq) {
-  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
+  return mapIssueOnly(freq) || tgsIssueOnly(freq);
 }
 const INVALID = new Set(['', 'なし', 'ナシ', '無し', '-', '―', '－']);
 
@@ -229,7 +262,75 @@ async function fillApply() {
   }
 }
 
-/* ===== 2. 月号レコードとの差分 ===== */
+/* ===== 2. 納本頻度の古い名前を付け替える ===== */
+// 「毎月（MAPは発行月のみ）」はTGSが増える前からある名前で、中身は
+// 「毎月（MAP・TGSは発行月のみ）」と同じ。名前だけを揃える。
+let renamePlan = null;
+
+async function renameCheck() {
+  const btn = document.getElementById('btn-rename-check');
+  const box = document.getElementById('rename-check-result');
+  btn.disabled = true;
+  document.getElementById('btn-rename-apply').disabled = true;
+  document.getElementById('rename-apply-result').innerHTML = '';
+  box.innerHTML = '<div class="step-note">読み込み中…</div>';
+  renamePlan = null;
+  try {
+    const master = await kget(APP_MASTER, '');
+    if (!master.length) throw new Error('設置店マスタのレコードが取得できませんでした。');
+
+    renamePlan = master.filter(m => val(m, M.freq) === FREQ_MAP_ISSUE_ONLY)
+                       .map(m => ({ id: m.$id.value, name: val(m, M.name) }));
+    const already = master.filter(m => val(m, M.freq) === FREQ_BOTH_ISSUE_ONLY).length;
+    box.innerHTML = `
+      <div class="stat">
+        <span>設置店マスタ <b>${master.length}</b> 件</span>
+        <span>付け替える <b style="color:var(--green)">${renamePlan.length}</b> 件</span>
+        <span>新しい名前になっている <b>${already}</b> 件</span>
+      </div>
+      ${renamePlan.length ? `<div class="scroll"><table>
+        <thead><tr><th>店名</th><th>納本頻度</th></tr></thead>
+        <tbody>${renamePlan.map(x => `<tr><td>${esc(x.name)}</td><td><span class="old">${esc(FREQ_MAP_ISSUE_ONLY)}</span> → ${esc(FREQ_BOTH_ISSUE_ONLY)}</td></tr>`).join('')}</tbody>
+      </table></div>` : '<div class="ok">古い名前の店はありません。付け替える必要はありません。</div>'}`;
+    document.getElementById('btn-rename-apply').disabled = renamePlan.length === 0;
+  } catch (e) {
+    box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
+  btn.disabled = false;
+}
+
+async function renameApply() {
+  if (!renamePlan || !renamePlan.length) return;
+  if (!confirm(`設置店マスタの ${renamePlan.length} 件の納本頻度を「${FREQ_BOTH_ISSUE_ONLY}」に付け替えます。よろしいですか？`)) return;
+  const btn = document.getElementById('btn-rename-apply');
+  const box = document.getElementById('rename-apply-result');
+  btn.disabled = true;
+  try {
+    const all = renamePlan.map(x => ({ id: x.id, record: { [M.freq]: { value: FREQ_BOTH_ISSUE_ONLY } } }));
+    let done = 0;
+    for (let i = 0; i < all.length; i += 100) {
+      const res = await fetch(`${PROXY}/k/v1/records.json?subdomain=${DOMAIN}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Cybozu-API-Token': KINTONE_CONFIG.TOKEN_MASTER },
+        body: JSON.stringify({ app: APP_MASTER, records: all.slice(i, i + 100) })
+      });
+      if (!res.ok) {
+        const t = (await res.text()).slice(0, 200);
+        throw new Error(`書き込みに失敗しました（${res.status}）：${t}（${done}件までは反映済み）`
+          + ' ／ kintoneの納本頻度に選択肢「' + FREQ_BOTH_ISSUE_ONLY + '」が無いと失敗します。');
+      }
+      done += Math.min(100, all.length - i);
+      box.innerHTML = `<div class="step-note">書き込み中… ${done}/${all.length}</div>`;
+    }
+    box.innerHTML = `<div class="ok">${done} 件の納本頻度を付け替えました。配り方は変わっていません。</div>`;
+    renamePlan = null;
+  } catch (e) {
+    box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    btn.disabled = false;
+  }
+}
+
+/* ===== 3. 月号レコードとの差分 ===== */
 async function check() {
   const box = document.getElementById('check-result');
   const btn = document.getElementById('btn-check');
@@ -253,7 +354,8 @@ async function check() {
     master.forEach(m => { const id = val(m, M.id); if (!INVALID.has(id)) byId[id] = m; });
     const mapOff = !isMapMonth(month);
     const tgsOn = isTgsMonth(month);
-    const freqCount = master.filter(m => isIssueOnly(val(m, M.freq))).length;
+    const mapIssueCount = master.filter(m => mapIssueOnly(val(m, M.freq))).length;
+    const tgsIssueCount = master.filter(m => tgsIssueOnly(val(m, M.freq))).length;
 
     const changes = [];
     let noMaster = 0;
@@ -273,14 +375,14 @@ async function check() {
       }
       // 「TGS月のみ」の店はMAPを配らないので、どの号でも0冊
       const freq = val(m, M.freq);
-      const mapZero = freq === FREQ_TGS_ONLY || (mapOff && isIssueOnly(freq));
+      const mapZero = freq === FREQ_TGS_ONLY || (mapOff && mapIssueOnly(freq));
       if (mapZero && (parseFloat(val(r, N.map)) || 0) !== 0) {
         rec[N.map] = { value: '0' };
         what.push(`MAP：<span class="old">${esc(val(r, N.map))}冊</span> → 0冊`);
       }
       // TGSの配り方はMAPと同じ。発行月だけ配る頻度の店は、
       // TGS発行月（1・4・7・10月号）以外を0冊にする。
-      const tgsOff = !tgsOn && isIssueOnly(freq);
+      const tgsOff = !tgsOn && tgsIssueOnly(freq);
       const tgsWant = tgsOff ? 0 : (parseFloat(masterTgs(m)) || 0);
       const tgsNow  = parseFloat(val(r, N.tgs)) || 0;
       if (tgsWant !== tgsNow) {
@@ -298,12 +400,13 @@ async function check() {
         <span>マスタに見つからない <b>${noMaster}</b> 件</span>
       </div>
       <div class="note">
-        発行月だけ配る店（納本頻度「${FREQ_MAP_ISSUE_ONLY}」「${FREQ_MAP_ONLY}」「${FREQ_TGS_ONLY}」）：マスタに <b>${freqCount}</b> 件。
+        MAPを発行月だけ配る店：マスタに <b>${mapIssueCount}</b> 件。
         ${mapOff ? `${esc(month)}は MAP 発行月ではないので、これらの店の MAP を 0 冊にします。`
                  : `${esc(month)}は MAP 発行月なので、MAP はそのままです。`}
-        ${freqCount === 0 ? '<br><b>0件の場合は、ドロップダウンの選択肢名が一字一句同じか確認してください。</b>' : ''}
-        <br>${tgsOn ? `${esc(month)}は <b>TGS 発行月</b>です。全店のTGS冊数を、マスタのTGS冊数（空ならMAP冊数と同数）に合わせます。`
-                    : `${esc(month)}は TGS 発行月ではないので、これらの店の TGS を 0 冊にします。`}
+        <br>TGSを発行月だけ配る店：マスタに <b>${tgsIssueCount}</b> 件。
+        ${tgsOn ? `${esc(month)}は <b>TGS 発行月</b>です。TGS冊数を、マスタのTGS冊数（空ならMAP冊数と同数）に合わせます。`
+                : `${esc(month)}は TGS 発行月ではないので、これらの店の TGS を 0 冊にします。`}
+        ${(mapIssueCount === 0 && tgsIssueCount === 0) ? '<br><b>どちらも0件の場合は、納本頻度の選択肢名が一字一句同じか確認してください。</b>' : ''}
         <br>納本頻度「${FREQ_TGS_ONLY}」の店は TGS だけを配るので、MAP はどの号でも 0 冊にします。
       </div>
       ${changes.length ? `<div class="scroll"><table>
