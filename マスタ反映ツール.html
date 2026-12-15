@@ -71,12 +71,15 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
       納本頻度の古い選択肢名を、新しい4つの名前に付け替えます。<b>配り方は何も変わりません。</b><br>
       <b>先に kintone の設置店マスタで、納本頻度に次の4つを追加しておいてください。</b><br>
       <code>毎月（3媒体）</code>／<code>MAP毎月・TGS発行月のみ</code>／<code>MAP発行月のみ・TGS毎月</code>／<code>MAP・TGS発行月のみ</code><br>
-      「MAP月のみ」「TGS月のみ」の店は付け替えません（回った月にFreeCも配っているため）。件数だけ出します。
+      「MAP月のみ」「TGS月のみ」の店は、上のボタンでは付け替えません（回った月にFreeCも配っているため）。<br>
+      そのうち <b>FreeCが毎月届いていない店</b>は一覧で出し、専用のボタンでまとめて直せます。
     </div>
     <button class="btn" id="btn-rename-check" onclick="renameCheck()">🔍 付け替える店を確認</button>
     <div id="rename-check-result"></div>
     <button class="btn go" id="btn-rename-apply" onclick="renameApply()" disabled style="margin-top:8px;">✅ 設置店マスタへ書き込む</button>
     <div id="rename-apply-result"></div>
+    <button class="btn go" id="btn-freec-apply" onclick="freecFixApply()" disabled style="margin-top:8px;display:none;">🔧 FreeCが毎月行くように直す</button>
+    <div id="freec-apply-result"></div>
   </div>
 
   <div class="step">
@@ -272,6 +275,25 @@ async function fillApply() {
 // 「毎月（MAPは発行月のみ）」はTGSが増える前からある名前で、中身は
 // 「毎月（MAP・TGSは発行月のみ）」と同じ。名前だけを揃える。
 let renamePlan = null;
+let freecFixPlan = null;
+
+// 「MAP月のみ」「TGS月のみ」を「MAP・TGS発行月のみ」に変えると、
+// 今まで回っていなかった月にも行くようになる（FreeCが毎月届くようになる）。
+// ただしその月に“新しく配ることになる冊子”があると、配り方が変わってしまう。
+// 何も増えない店だけを自動で直す。増える店は手で確かめてもらう。
+function freecFixSafe(m) {
+  const freq = val(m, M.freq);
+  if (freq === FREQ_TGS_ONLY) {
+    // 今はTGSの号だけ。MAPの号にも行くので、MAP冊数が入っていると新たにMAPを配ることになる。
+    return (parseFloat(val(m, M.map)) || 0) === 0;
+  }
+  if (freq === FREQ_MAP_ONLY) {
+    // 今はMAPの号だけ。TGSの号にも行くので、TGS冊数（空ならMAP冊数で代用される）が入っていると新たにTGSを配る。
+    const tgs = val(m, M.tgs) !== '' ? val(m, M.tgs) : val(m, M.map);
+    return (parseFloat(tgs) || 0) === 0;
+  }
+  return false;
+}
 
 // 古い選択肢名 → 新しい選択肢名
 const FREQ_RENAME = {
@@ -289,8 +311,12 @@ async function renameCheck() {
   btn.disabled = true;
   document.getElementById('btn-rename-apply').disabled = true;
   document.getElementById('rename-apply-result').innerHTML = '';
+  document.getElementById('freec-apply-result').innerHTML = '';
+  document.getElementById('btn-freec-apply').disabled = true;
+  document.getElementById('btn-freec-apply').style.display = 'none';
   box.innerHTML = '<div class="step-note">読み込み中…</div>';
   renamePlan = null;
+  freecFixPlan = null;
   try {
     const master = await kget(APP_MASTER, '');
     if (!master.length) throw new Error('設置店マスタのレコードが取得できませんでした。');
@@ -309,6 +335,12 @@ async function renameCheck() {
     const onlyWithFreec = only.filter(m => (parseFloat(val(m, M.normal)) || 0) > 0);
     const onlyNoFreec   = only.length - onlyWithFreec.length;
 
+    // ボタン一つで直せる店（直しても、増えるのはFreeCだけ）
+    freecFixPlan = onlyWithFreec.filter(freecFixSafe)
+      .map(m => ({ id: m.$id.value, name: val(m, M.name), from: val(m, M.freq), to: FREQ_BOTH_ISSUE }));
+    // 直すとFreeC以外も増えてしまう店（手で確かめてもらう）
+    const freecFixManual = onlyWithFreec.filter(m => !freecFixSafe(m));
+
     box.innerHTML = `
       <div class="stat">
         <span>設置店マスタ <b>${master.length}</b> 件</span>
@@ -326,18 +358,28 @@ async function renameCheck() {
         <b>⚠️ 要確認：下の ${onlyWithFreec.length} 件は、通常納本数が入っているのに毎月のリストに出ていません。</b><br>
         FreeCは毎月出るので、本当は毎月回る店ではありませんか？<br>
         その場合は納本頻度を「<b>${esc(FREQ_BOTH_ISSUE)}</b>」に変えてください（毎月出るようになります）。<br>
-        FreeCを配っていない店なら、通常納本数を <b>0</b> にしてください。
+        下の「🔧 FreeCが毎月行くように直す」ボタンでまとめて変えられます。<br>
+        FreeCを配っていない店なら、代わりに kintone で通常納本数を <b>0</b> にしてください。
       </div>
+      ${freecFixManual.length ? `<div class="note">
+        このうち <b>${freecFixManual.length}</b> 件は、直すとFreeC以外の冊子も増えてしまいます（回っていなかった月にMAPやTGSを配ることになる）。
+        ボタンでは直しません。kintoneで直接ご確認ください。
+      </div>` : ''}
       <div class="scroll"><table>
-        <thead><tr><th>店名</th><th>納本頻度</th><th>通常納本数</th><th>MAP</th><th>TGS</th></tr></thead>
+        <thead><tr><th>店名</th><th>納本頻度</th><th>通常納本数</th><th>MAP</th><th>TGS</th><th>ボタンで直せる</th></tr></thead>
         <tbody>${onlyWithFreec.map(m => `<tr><td>${esc(val(m, M.name))}</td><td>${esc(val(m, M.freq))}</td>`
-          + `<td><b>${esc(val(m, M.normal))}</b>冊</td><td>${esc(val(m, M.map)) || '-'}</td><td>${esc(val(m, M.tgs)) || '(空)'}</td></tr>`).join('')}</tbody>
+          + `<td><b>${esc(val(m, M.normal))}</b>冊</td><td>${esc(val(m, M.map)) || '-'}</td><td>${esc(val(m, M.tgs)) || '(空)'}</td>`
+          + `<td>${freecFixSafe(m) ? '○' : '×（手で確認）'}</td></tr>`).join('')}</tbody>
       </table></div>` : (only.length ? '<div class="ok">「MAP月のみ」「TGS月のみ」の店は、すべて通常納本数が0です。FreeCの配り漏れはありません。</div>' : '')}
       ${renamePlan.length ? `<div class="scroll"><table>
         <thead><tr><th>店名</th><th>納本頻度</th></tr></thead>
         <tbody>${renamePlan.map(x => `<tr><td>${esc(x.name)}</td><td><span class="old">${esc(x.from)}</span> → <b>${esc(x.to)}</b></td></tr>`).join('')}</tbody>
       </table></div>` : '<div class="ok">古い名前の店はありません。付け替える必要はありません。</div>'}`;
     document.getElementById('btn-rename-apply').disabled = renamePlan.length === 0;
+    const fb = document.getElementById('btn-freec-apply');
+    fb.style.display = freecFixPlan.length ? '' : 'none';
+    fb.disabled = freecFixPlan.length === 0;
+    fb.textContent = `🔧 FreeCが毎月行くように直す（${freecFixPlan.length}件）`;
   } catch (e) {
     box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
   }
@@ -369,6 +411,42 @@ async function renameApply() {
     }
     box.innerHTML = `<div class="ok">${done} 件の納本頻度を付け替えました。配り方は変わっていません。</div>`;
     renamePlan = null;
+  } catch (e) {
+    box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    btn.disabled = false;
+  }
+}
+
+// 「MAP月のみ」「TGS月のみ」なのにFreeCを配っている店を「MAP・TGS発行月のみ」に直す。
+// これで毎月のリストに出るようになり、FreeCが毎月届く。MAP・TGSの配り方は変わらない。
+async function freecFixApply() {
+  if (!freecFixPlan || !freecFixPlan.length) return;
+  if (!confirm(`${freecFixPlan.length} 件の納本頻度を「${FREQ_BOTH_ISSUE}」に変えます。\n`
+    + 'FreeCが毎月届くようになります。MAP・TGSの配り方は変わりません。\nよろしいですか？')) return;
+  const btn = document.getElementById('btn-freec-apply');
+  const box = document.getElementById('freec-apply-result');
+  btn.disabled = true;
+  try {
+    const all = freecFixPlan.map(x => ({ id: x.id, record: { [M.freq]: { value: x.to } } }));
+    let done = 0;
+    for (let i = 0; i < all.length; i += 100) {
+      const res = await fetch(`${PROXY}/k/v1/records.json?subdomain=${DOMAIN}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Cybozu-API-Token': KINTONE_CONFIG.TOKEN_MASTER },
+        body: JSON.stringify({ app: APP_MASTER, records: all.slice(i, i + 100) })
+      });
+      if (!res.ok) {
+        const t = (await res.text()).slice(0, 200);
+        throw new Error(`書き込みに失敗しました（${res.status}）：${t}（${done}件までは反映済み）`
+          + ` ／ kintoneの納本頻度に「${FREQ_BOTH_ISSUE}」が無いと失敗します。`);
+      }
+      done += Math.min(100, all.length - i);
+      box.innerHTML = `<div class="step-note">書き込み中… ${done}/${all.length}</div>`;
+    }
+    box.innerHTML = `<div class="ok">${done} 件を「${esc(FREQ_BOTH_ISSUE)}」に変えました。`
+      + 'これから作る月号から、毎月のリストに出てFreeCが届きます。'
+      + '<br>すでに作ってある月号には反映されません。必要なら下の「3」で月号を選んで差分を確認してください。</div>';
+    freecFixPlan = null;
   } catch (e) {
     box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
     btn.disabled = false;
