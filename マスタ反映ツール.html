@@ -304,7 +304,10 @@ async function renameCheck() {
     // 「MAP月のみ」「TGS月のみ」は回った月にFreeCも配るので、そのままでは4つに寄せられない。
     // 通常納本数が0の店だけは、配り方を変えずに寄せられる。
     const only    = master.filter(m => val(m, M.freq) === FREQ_MAP_ONLY || val(m, M.freq) === FREQ_TGS_ONLY);
-    const onlyNoFreec = only.filter(m => (parseFloat(val(m, M.normal)) || 0) <= 0).length;
+    // FreeCは毎月発行されるので、通常納本数が入っている店は毎月行かないと困る。
+    // それが「MAP月のみ」「TGS月のみ」になっていると年8回（4回）しかリストに出ない。
+    const onlyWithFreec = only.filter(m => (parseFloat(val(m, M.normal)) || 0) > 0);
+    const onlyNoFreec   = only.length - onlyWithFreec.length;
 
     box.innerHTML = `
       <div class="stat">
@@ -314,14 +317,22 @@ async function renameCheck() {
         <span>未設定 <b>${blank}</b> 件</span>
       </div>
       <div class="note" style="font-size:11px">
-        「MAP月のみ」「TGS月のみ」の店：<b>${only.length}</b> 件
-        （うち通常納本数が0の店 <b>${onlyNoFreec}</b> 件）。<br>
-        回った月には FreeC も配っているので、ここでは付け替えません。
-        ${only.length && only.length === onlyNoFreec
-          ? '全店の通常納本数が0なので、<b>「MAP・TGS発行月のみ」に寄せても配り方は変わりません</b>（手作業で変えられます）。'
-          : only.length ? 'FreeCを配っている店があるため、この2つは残す必要があります。' : ''}
+        納本頻度「MAP月のみ」「TGS月のみ」の店：<b>${only.length}</b> 件
+        （通常納本数が0の店 <b>${onlyNoFreec}</b> 件／入っている店 <b>${onlyWithFreec.length}</b> 件）。
         ${blank ? '<br>納本頻度が未設定の店は「毎月（3媒体）」と同じ扱いで動きます。付け替えはしません。' : ''}
       </div>
+      ${onlyWithFreec.length ? `
+      <div class="err">
+        <b>⚠️ 要確認：下の ${onlyWithFreec.length} 件は、通常納本数が入っているのに毎月のリストに出ていません。</b><br>
+        FreeCは毎月出るので、本当は毎月回る店ではありませんか？<br>
+        その場合は納本頻度を「<b>${esc(FREQ_BOTH_ISSUE)}</b>」に変えてください（毎月出るようになります）。<br>
+        FreeCを配っていない店なら、通常納本数を <b>0</b> にしてください。
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>店名</th><th>納本頻度</th><th>通常納本数</th><th>MAP</th><th>TGS</th></tr></thead>
+        <tbody>${onlyWithFreec.map(m => `<tr><td>${esc(val(m, M.name))}</td><td>${esc(val(m, M.freq))}</td>`
+          + `<td><b>${esc(val(m, M.normal))}</b>冊</td><td>${esc(val(m, M.map)) || '-'}</td><td>${esc(val(m, M.tgs)) || '(空)'}</td></tr>`).join('')}</tbody>
+      </table></div>` : (only.length ? '<div class="ok">「MAP月のみ」「TGS月のみ」の店は、すべて通常納本数が0です。FreeCの配り漏れはありません。</div>' : '')}
       ${renamePlan.length ? `<div class="scroll"><table>
         <thead><tr><th>店名</th><th>納本頻度</th></tr></thead>
         <tbody>${renamePlan.map(x => `<tr><td>${esc(x.name)}</td><td><span class="old">${esc(x.from)}</span> → <b>${esc(x.to)}</b></td></tr>`).join('')}</tbody>
