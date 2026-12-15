@@ -287,15 +287,15 @@ function getPrevMonth(month) {
 async function initMonthSel() {
   const sel = document.getElementById('month-sel');
   const now = new Date();
-  const endY = now.getFullYear(), endM = now.getMonth() + 3; // 2ヶ月先まで
-  const startY = 2020, startM = 12;
-
+  // 2ヶ月先から2020年12月号まで並べる。
+  // 月を数字で足すと12月に「2026年14月号」のような存在しない号ができてしまうので、
+  // Date に計算させて年をまたがせる。
   const months = [];
-  let y = endY, m = endM;
-  while (y > startY || (y === startY && m >= startM)) {
-    if (m <= 0) { m += 12; y--; continue; }
-    months.push(`${y}年${m}月号`);
-    m--;
+  const d = new Date(now.getFullYear(), now.getMonth() + 2, 1);
+  const stop = new Date(2020, 11, 1);
+  while (d >= stop) {
+    months.push(`${d.getFullYear()}年${d.getMonth() + 1}月号`);
+    d.setMonth(d.getMonth() - 1);
   }
 
   const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
