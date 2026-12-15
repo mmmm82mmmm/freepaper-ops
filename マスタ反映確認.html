@@ -175,31 +175,36 @@ const MAP_TO_MONTH = [
   { m:'pop',   n:'チェックボックス_3', label:'POP交換', chk:true },
   { m:'bundle',n:'チェックボックス_4', label:'束渡し', chk:true },
 ];
-const FREQ_MAP_ISSUE_ONLY = '毎月（MAPは発行月のみ）';
-// 「MAP月のみ」の店は、その冊子が発行された号にしか回らない。
-// だから発行されていない冊子は必ず0冊（1月号にMAPを積まない）。
-const FREQ_MAP_ONLY = 'MAP月のみ';
-// 「TGS月のみ」の店は、TGSの号（1・4・7・10月号）だけ回る。MAPは配らない。
-const FREQ_TGS_ONLY = 'TGS月のみ';
+// 納本頻度（設置店マスタのドロップダウン_1）。
+// MAPとTGSをそれぞれ「毎月」か「発行月だけ」にするかの 2×2＝4通り。
+// どの号に店を出すかは冊数で決まる（FreeC・MAP・TGSが全部0なら、その号には出さない）。
+const FREQ_ALL_MONTHLY = '毎月（3媒体）';           // MAP 毎月          ／TGS 毎月
+const FREQ_TGS_ISSUE   = 'MAP毎月・TGS発行月のみ';  // MAP 毎月          ／TGS 1・4・7・10月号
+const FREQ_MAP_ISSUE   = 'MAP発行月のみ・TGS毎月';  // MAP 2・5・8・11月号／TGS 毎月
+const FREQ_BOTH_ISSUE  = 'MAP・TGS発行月のみ';      // MAP 2・5・8・11月号／TGS 1・4・7・10月号
 
-// 毎月回る店は、FreeCが毎月で決まっているので、あとは MAP と TGS をそれぞれ
-// 「毎月」か「発行月だけ」にするかの 2×2＝4通り。
-//   MAP毎月   ／TGS毎月    → 「毎月」（選択肢を増やさない）
-const FREQ_BOTH_ISSUE_ONLY   = '毎月（MAP・TGSは発行月のみ）';     // MAP発行月／TGS発行月
-const FREQ_TGS_ISSUE_ONLY    = '毎月（TGSは発行月のみ）';          // MAP毎月  ／TGS発行月
-const FREQ_MAP_ISSUE_TGS_ALL = '毎月（MAPは発行月のみ、TGSは毎月）'; // MAP発行月／TGS毎月
-// FREQ_MAP_ISSUE_ONLY はTGSが増える前からある古い名前。中身は
-// FREQ_BOTH_ISSUE_ONLY と同じなので、付け替えが済むまで同じ意味として扱う。
+// ここから下は古い選択肢名。マスタの付け替えが済んでいなくても配り方が変わらないよう、
+// 同じ意味のまま読み続ける。付け替えはマスタ反映ツールの手順2。
+const OLD_BOTH_ISSUE_A = '毎月（MAPは発行月のみ）';           // 中身は FREQ_BOTH_ISSUE と同じ
+const OLD_BOTH_ISSUE_B = '毎月（MAP・TGSは発行月のみ）';
+const OLD_TGS_ISSUE    = '毎月（TGSは発行月のみ）';
+const OLD_MAP_ISSUE    = '毎月（MAPは発行月のみ、TGSは毎月）';
+// 「MAP月のみ」「TGS月のみ」は、その冊子の号にしか店を出さない。
+// 回った月には FreeC も配るので、通常納本数が0でない限り上の4つでは置き換えられない。
+const FREQ_MAP_ONLY = 'MAP月のみ';
+const FREQ_TGS_ONLY = 'TGS月のみ';
 
 // MAPを発行月（2・5・8・11月号）だけ配る店か
 function mapIssueOnly(freq) {
-  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_BOTH_ISSUE_ONLY
-      || freq === FREQ_MAP_ISSUE_TGS_ALL || freq === FREQ_MAP_ONLY;
+  return freq === FREQ_MAP_ISSUE || freq === FREQ_BOTH_ISSUE
+      || freq === OLD_MAP_ISSUE || freq === OLD_BOTH_ISSUE_A || freq === OLD_BOTH_ISSUE_B
+      || freq === FREQ_MAP_ONLY;
 }
 // TGSを発行月（1・4・7・10月号）だけ配る店か
 function tgsIssueOnly(freq) {
-  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_BOTH_ISSUE_ONLY
-      || freq === FREQ_TGS_ISSUE_ONLY || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
+  return freq === FREQ_TGS_ISSUE || freq === FREQ_BOTH_ISSUE
+      || freq === OLD_TGS_ISSUE || freq === OLD_BOTH_ISSUE_A || freq === OLD_BOTH_ISSUE_B
+      || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
 }
 // どちらか一方でも発行月だけの店か（画面の説明や件数の表示に使う）
 function isIssueOnly(freq) {
@@ -686,8 +691,9 @@ const EDIT_FIELDS = [
   { sec:'作業の設定' },
   { k:'nabon', label:'通常納本数', type:'number' },
   { k:'map',   label:'MAP冊数',   type:'number', hint:'2・5・8・11月号に配ります' },
-  { k:'tgs',   label:'TGS冊数',   type:'number', hint:'トラベルガイドSAPPORO。発行は1・4・7・10月号。配り方はMAPと同じで納本頻度に従います。空ならMAP冊数と同数で作られます。TGSだけ配る店は納本頻度を「TGS月のみ」に' },
-  { k:'freq',  label:'納本頻度',  type:'select' },
+  { k:'tgs',   label:'TGS冊数',   type:'number', hint:'トラベルガイドSAPPORO。発行は1・4・7・10月号。配り方は納本頻度に従います。空ならMAP冊数と同数で作られます。配らない店は0を入れてください' },
+  { k:'freq',  label:'納本頻度',  type:'select',
+    hint:'MAPとTGSをそれぞれ「毎月」か「発行月のみ」にするかを選びます。配らない冊子は冊数を0にしてください（FreeCは通常納本数）' },
   { k:'time',  label:'時間指定',  type:'text' },
   { k:'osoi',  label:'遅',        type:'check' },
   { k:'rack',  label:'ラック交換', type:'check' },

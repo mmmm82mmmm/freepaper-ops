@@ -68,9 +68,10 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
   <div class="step">
     <div class="step-title">2. 納本頻度の名前を新しくする（最初に一度だけ）</div>
     <div class="step-note">
-      納本頻度「毎月（MAPは発行月のみ）」は、<b>実際にはTGSも発行月のみ</b>です。<br>
-      名前だけを「毎月（MAP・TGSは発行月のみ）」に付け替えます。配り方は何も変わりません。<br>
-      <b>先に kintone の設置店マスタで、納本頻度の選択肢に「毎月（MAP・TGSは発行月のみ）」を追加しておいてください。</b>
+      納本頻度の古い選択肢名を、新しい4つの名前に付け替えます。<b>配り方は何も変わりません。</b><br>
+      <b>先に kintone の設置店マスタで、納本頻度に次の4つを追加しておいてください。</b><br>
+      <code>毎月（3媒体）</code>／<code>MAP毎月・TGS発行月のみ</code>／<code>MAP発行月のみ・TGS毎月</code>／<code>MAP・TGS発行月のみ</code><br>
+      「MAP月のみ」「TGS月のみ」の店は付け替えません（回った月にFreeCも配っているため）。件数だけ出します。
     </div>
     <button class="btn" id="btn-rename-check" onclick="renameCheck()">🔍 付け替える店を確認</button>
     <div id="rename-check-result"></div>
@@ -101,37 +102,42 @@ const APP_NOHON  = 269;
 
 // マスタ(268) と 月号(269) で同じ意味の項目でもフィールドコードが違うので注意
 const M = { id:'文字列__1行__0', name:'文字列__1行__2', freq:'ドロップダウン_1', map:'数値_3',
-            tgs:'数値_0',
+            tgs:'数値_0', normal:'数値_4',
             bundle:'チェックボックス_4', time:'文字列__1行__5' };
 const N = { month:'文字列__1行_', sid:'文字列__1行__5', name:'文字列__1行__1', map:'数値_3',
             tgs:'数値_5',
             bundle:'チェックボックス_4', time:'文字列__1行__17' };
 
-const FREQ_MAP_ISSUE_ONLY = '毎月（MAPは発行月のみ）';
-// 「MAP月のみ」の店は、その冊子が発行された号にしか回らない。
-// だから発行されていない冊子は必ず0冊（1月号にMAPを積まない）。
-const FREQ_MAP_ONLY = 'MAP月のみ';
-// 「TGS月のみ」の店は、TGSの号（1・4・7・10月号）だけ回る。MAPは配らない。
-const FREQ_TGS_ONLY = 'TGS月のみ';
+// 納本頻度（設置店マスタのドロップダウン_1）。
+// MAPとTGSをそれぞれ「毎月」か「発行月だけ」にするかの 2×2＝4通り。
+// どの号に店を出すかは冊数で決まる（FreeC・MAP・TGSが全部0なら、その号には出さない）。
+const FREQ_ALL_MONTHLY = '毎月（3媒体）';           // MAP 毎月          ／TGS 毎月
+const FREQ_TGS_ISSUE   = 'MAP毎月・TGS発行月のみ';  // MAP 毎月          ／TGS 1・4・7・10月号
+const FREQ_MAP_ISSUE   = 'MAP発行月のみ・TGS毎月';  // MAP 2・5・8・11月号／TGS 毎月
+const FREQ_BOTH_ISSUE  = 'MAP・TGS発行月のみ';      // MAP 2・5・8・11月号／TGS 1・4・7・10月号
 
-// 毎月回る店は、FreeCが毎月で決まっているので、あとは MAP と TGS をそれぞれ
-// 「毎月」か「発行月だけ」にするかの 2×2＝4通り。
-//   MAP毎月   ／TGS毎月    → 「毎月」（選択肢を増やさない）
-const FREQ_BOTH_ISSUE_ONLY   = '毎月（MAP・TGSは発行月のみ）';     // MAP発行月／TGS発行月
-const FREQ_TGS_ISSUE_ONLY    = '毎月（TGSは発行月のみ）';          // MAP毎月  ／TGS発行月
-const FREQ_MAP_ISSUE_TGS_ALL = '毎月（MAPは発行月のみ、TGSは毎月）'; // MAP発行月／TGS毎月
-// FREQ_MAP_ISSUE_ONLY はTGSが増える前からある古い名前。中身は
-// FREQ_BOTH_ISSUE_ONLY と同じなので、付け替えが済むまで同じ意味として扱う。
+// ここから下は古い選択肢名。マスタの付け替えが済んでいなくても配り方が変わらないよう、
+// 同じ意味のまま読み続ける。付け替えはマスタ反映ツールの手順2。
+const OLD_BOTH_ISSUE_A = '毎月（MAPは発行月のみ）';           // 中身は FREQ_BOTH_ISSUE と同じ
+const OLD_BOTH_ISSUE_B = '毎月（MAP・TGSは発行月のみ）';
+const OLD_TGS_ISSUE    = '毎月（TGSは発行月のみ）';
+const OLD_MAP_ISSUE    = '毎月（MAPは発行月のみ、TGSは毎月）';
+// 「MAP月のみ」「TGS月のみ」は、その冊子の号にしか店を出さない。
+// 回った月には FreeC も配るので、通常納本数が0でない限り上の4つでは置き換えられない。
+const FREQ_MAP_ONLY = 'MAP月のみ';
+const FREQ_TGS_ONLY = 'TGS月のみ';
 
 // MAPを発行月（2・5・8・11月号）だけ配る店か
 function mapIssueOnly(freq) {
-  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_BOTH_ISSUE_ONLY
-      || freq === FREQ_MAP_ISSUE_TGS_ALL || freq === FREQ_MAP_ONLY;
+  return freq === FREQ_MAP_ISSUE || freq === FREQ_BOTH_ISSUE
+      || freq === OLD_MAP_ISSUE || freq === OLD_BOTH_ISSUE_A || freq === OLD_BOTH_ISSUE_B
+      || freq === FREQ_MAP_ONLY;
 }
 // TGSを発行月（1・4・7・10月号）だけ配る店か
 function tgsIssueOnly(freq) {
-  return freq === FREQ_MAP_ISSUE_ONLY || freq === FREQ_BOTH_ISSUE_ONLY
-      || freq === FREQ_TGS_ISSUE_ONLY || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
+  return freq === FREQ_TGS_ISSUE || freq === FREQ_BOTH_ISSUE
+      || freq === OLD_TGS_ISSUE || freq === OLD_BOTH_ISSUE_A || freq === OLD_BOTH_ISSUE_B
+      || freq === FREQ_MAP_ONLY || freq === FREQ_TGS_ONLY;
 }
 // どちらか一方でも発行月だけの店か（画面の説明や件数の表示に使う）
 function isIssueOnly(freq) {
@@ -267,6 +273,16 @@ async function fillApply() {
 // 「毎月（MAP・TGSは発行月のみ）」と同じ。名前だけを揃える。
 let renamePlan = null;
 
+// 古い選択肢名 → 新しい選択肢名
+const FREQ_RENAME = {
+  [OLD_BOTH_ISSUE_A]: FREQ_BOTH_ISSUE,
+  [OLD_BOTH_ISSUE_B]: FREQ_BOTH_ISSUE,
+  [OLD_TGS_ISSUE]:    FREQ_TGS_ISSUE,
+  [OLD_MAP_ISSUE]:    FREQ_MAP_ISSUE,
+  '毎月':             FREQ_ALL_MONTHLY,
+};
+const FREQ_NEW4 = [FREQ_ALL_MONTHLY, FREQ_TGS_ISSUE, FREQ_MAP_ISSUE, FREQ_BOTH_ISSUE];
+
 async function renameCheck() {
   const btn = document.getElementById('btn-rename-check');
   const box = document.getElementById('rename-check-result');
@@ -279,18 +295,36 @@ async function renameCheck() {
     const master = await kget(APP_MASTER, '');
     if (!master.length) throw new Error('設置店マスタのレコードが取得できませんでした。');
 
-    renamePlan = master.filter(m => val(m, M.freq) === FREQ_MAP_ISSUE_ONLY)
-                       .map(m => ({ id: m.$id.value, name: val(m, M.name) }));
-    const already = master.filter(m => val(m, M.freq) === FREQ_BOTH_ISSUE_ONLY).length;
+    renamePlan = master.filter(m => FREQ_RENAME[val(m, M.freq)])
+                       .map(m => ({ id: m.$id.value, name: val(m, M.name),
+                                    from: val(m, M.freq), to: FREQ_RENAME[val(m, M.freq)] }));
+
+    const already = master.filter(m => FREQ_NEW4.includes(val(m, M.freq))).length;
+    const blank   = master.filter(m => val(m, M.freq) === '').length;
+    // 「MAP月のみ」「TGS月のみ」は回った月にFreeCも配るので、そのままでは4つに寄せられない。
+    // 通常納本数が0の店だけは、配り方を変えずに寄せられる。
+    const only    = master.filter(m => val(m, M.freq) === FREQ_MAP_ONLY || val(m, M.freq) === FREQ_TGS_ONLY);
+    const onlyNoFreec = only.filter(m => (parseFloat(val(m, M.normal)) || 0) <= 0).length;
+
     box.innerHTML = `
       <div class="stat">
         <span>設置店マスタ <b>${master.length}</b> 件</span>
         <span>付け替える <b style="color:var(--green)">${renamePlan.length}</b> 件</span>
-        <span>新しい名前になっている <b>${already}</b> 件</span>
+        <span>新しい名前 <b>${already}</b> 件</span>
+        <span>未設定 <b>${blank}</b> 件</span>
+      </div>
+      <div class="note" style="font-size:11px">
+        「MAP月のみ」「TGS月のみ」の店：<b>${only.length}</b> 件
+        （うち通常納本数が0の店 <b>${onlyNoFreec}</b> 件）。<br>
+        回った月には FreeC も配っているので、ここでは付け替えません。
+        ${only.length && only.length === onlyNoFreec
+          ? '全店の通常納本数が0なので、<b>「MAP・TGS発行月のみ」に寄せても配り方は変わりません</b>（手作業で変えられます）。'
+          : only.length ? 'FreeCを配っている店があるため、この2つは残す必要があります。' : ''}
+        ${blank ? '<br>納本頻度が未設定の店は「毎月（3媒体）」と同じ扱いで動きます。付け替えはしません。' : ''}
       </div>
       ${renamePlan.length ? `<div class="scroll"><table>
         <thead><tr><th>店名</th><th>納本頻度</th></tr></thead>
-        <tbody>${renamePlan.map(x => `<tr><td>${esc(x.name)}</td><td><span class="old">${esc(FREQ_MAP_ISSUE_ONLY)}</span> → ${esc(FREQ_BOTH_ISSUE_ONLY)}</td></tr>`).join('')}</tbody>
+        <tbody>${renamePlan.map(x => `<tr><td>${esc(x.name)}</td><td><span class="old">${esc(x.from)}</span> → <b>${esc(x.to)}</b></td></tr>`).join('')}</tbody>
       </table></div>` : '<div class="ok">古い名前の店はありません。付け替える必要はありません。</div>'}`;
     document.getElementById('btn-rename-apply').disabled = renamePlan.length === 0;
   } catch (e) {
@@ -301,12 +335,12 @@ async function renameCheck() {
 
 async function renameApply() {
   if (!renamePlan || !renamePlan.length) return;
-  if (!confirm(`設置店マスタの ${renamePlan.length} 件の納本頻度を「${FREQ_BOTH_ISSUE_ONLY}」に付け替えます。よろしいですか？`)) return;
+  if (!confirm(`設置店マスタの ${renamePlan.length} 件の納本頻度を、新しい名前に付け替えます。よろしいですか？`)) return;
   const btn = document.getElementById('btn-rename-apply');
   const box = document.getElementById('rename-apply-result');
   btn.disabled = true;
   try {
-    const all = renamePlan.map(x => ({ id: x.id, record: { [M.freq]: { value: FREQ_BOTH_ISSUE_ONLY } } }));
+    const all = renamePlan.map(x => ({ id: x.id, record: { [M.freq]: { value: x.to } } }));
     let done = 0;
     for (let i = 0; i < all.length; i += 100) {
       const res = await fetch(`${PROXY}/k/v1/records.json?subdomain=${DOMAIN}`, {
@@ -317,7 +351,7 @@ async function renameApply() {
       if (!res.ok) {
         const t = (await res.text()).slice(0, 200);
         throw new Error(`書き込みに失敗しました（${res.status}）：${t}（${done}件までは反映済み）`
-          + ' ／ kintoneの納本頻度に選択肢「' + FREQ_BOTH_ISSUE_ONLY + '」が無いと失敗します。');
+          + ' ／ kintoneの納本頻度に新しい選択肢が無いと失敗します。');
       }
       done += Math.min(100, all.length - i);
       box.innerHTML = `<div class="step-note">書き込み中… ${done}/${all.length}</div>`;
