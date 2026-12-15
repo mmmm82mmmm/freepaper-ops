@@ -48,11 +48,25 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
     設置店マスタで直した内容を、<b>作成済みの月号レコード</b>へ書き写します。<br>
     対象は <b>束渡し</b>・<b>時間指定</b>・<b>MAP冊数</b>・<b>TGS冊数</b> の 4 つだけです。<br>
     MAP・TGS は、納本頻度が「毎月（MAPは発行月のみ）」「MAP月のみ」「TGS月のみ」の店だけ、発行月以外を 0 冊にします（MAP は 2・5・8・11月号、TGS は 1・4・7・10月号）。「TGS月のみ」の店は MAP をどの号でも 0 冊にします。
-    ほかの項目（納本数・作業状況など）には触れません。
+    ほかの項目（納本数・作業状況など）には触れません。<br>
+    <b>手順1</b> だけは設置店マスタ（268）側に書き込みます。TGS冊数が空の店を埋めるためのもので、最初に一度やれば十分です。
   </div>
 
   <div class="step">
-    <div class="step-title">1. 月号を選んで差分を確認</div>
+    <div class="step-title">1. 設置店マスタのTGS冊数を埋める（最初に一度だけ）</div>
+    <div class="step-note">
+      TGS冊数が空の店に、<b>MAP冊数と同じ数字</b>を設置店マスタ（268）へ書き込みます。<br>
+      空のままでも計算上はMAPと同数になりますが、kintoneの画面で数字が見えるようになります。<br>
+      納本頻度「TGS月のみ」の店と、MAP冊数が空の店は対象外です。
+    </div>
+    <button class="btn" id="btn-fill-check" onclick="fillCheck()">🔍 空のTGS冊数を確認</button>
+    <div id="fill-check-result"></div>
+    <button class="btn go" id="btn-fill-apply" onclick="fillApply()" disabled style="margin-top:8px;">✅ 設置店マスタへ書き込む</button>
+    <div id="fill-apply-result"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-title">2. 月号を選んで差分を確認</div>
     <div class="step-note">まだ何も書き込みません。変わる内容を一覧で出します。</div>
     <select id="month-sel"></select>
     <button class="btn" id="btn-check" onclick="check()">🔍 差分を確認</button>
@@ -60,7 +74,7 @@ th{background:#faf8f4;font-size:10px;font-weight:900;color:var(--muted);}
   </div>
 
   <div class="step">
-    <div class="step-title">2. 書き込む</div>
+    <div class="step-title">3. 月号レコードへ書き込む</div>
     <button class="btn go" id="btn-apply" onclick="apply()" disabled>✅ 月号レコードへ反映</button>
     <div id="apply-result"></div>
   </div>
@@ -143,6 +157,79 @@ async function kget(app, query) {
   return out;
 }
 
+/* ===== 1. 設置店マスタのTGS冊数を埋める ===== */
+// TGS冊数が空の店は計算のたびにMAP冊数で代用している。
+// それだとkintoneの画面では空に見えるので、同じ数字をマスタに入れておく。
+let fillPlan = null;
+
+async function fillCheck() {
+  const btn = document.getElementById('btn-fill-check');
+  const box = document.getElementById('fill-check-result');
+  btn.disabled = true;
+  document.getElementById('btn-fill-apply').disabled = true;
+  document.getElementById('fill-apply-result').innerHTML = '';
+  box.innerHTML = '<div class="step-note">読み込み中…</div>';
+  fillPlan = null;
+  try {
+    const master = await kget(APP_MASTER, '');
+    if (!master.length) throw new Error('設置店マスタのレコードが取得できませんでした。');
+    if (!(M.tgs in master[0])) throw new Error(`設置店マスタ(268)にフィールドが見つかりません：${M.tgs}（TGS冊数）`);
+
+    fillPlan = master.filter(m => {
+      if (val(m, M.freq) === FREQ_TGS_ONLY) return false;  // TGSだけの店は自分の冊数を入れる
+      if (val(m, M.tgs) !== '') return false;              // すでに入っている
+      return val(m, M.map) !== '';                         // MAP冊数が空なら写しようがない
+    }).map(m => ({ id: m.$id.value, name: val(m, M.name), map: val(m, M.map) }));
+
+    const already = master.filter(m => val(m, M.tgs) !== '').length;
+    const noMap = master.filter(m => val(m, M.freq) !== FREQ_TGS_ONLY
+                                  && val(m, M.tgs) === '' && val(m, M.map) === '').length;
+    box.innerHTML = `
+      <div class="stat">
+        <span>設置店マスタ <b>${master.length}</b> 件</span>
+        <span>書き込む <b style="color:var(--green)">${fillPlan.length}</b> 件</span>
+        <span>入力済み <b>${already}</b> 件</span>
+        <span>MAP冊数が空 <b>${noMap}</b> 件</span>
+      </div>
+      ${fillPlan.length ? `<div class="scroll"><table>
+        <thead><tr><th>店名</th><th>入れる冊数</th></tr></thead>
+        <tbody>${fillPlan.map(x => `<tr><td>${esc(x.name)}</td><td>TGS <b>${esc(x.map)}</b> 冊（MAPと同数）</td></tr>`).join('')}</tbody>
+      </table></div>` : '<div class="ok">空のTGS冊数はありません。書き込む必要はありません。</div>'}`;
+    document.getElementById('btn-fill-apply').disabled = fillPlan.length === 0;
+  } catch (e) {
+    box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
+  btn.disabled = false;
+}
+
+async function fillApply() {
+  if (!fillPlan || !fillPlan.length) return;
+  if (!confirm(`設置店マスタの ${fillPlan.length} 件に、MAPと同じTGS冊数を書き込みます。よろしいですか？`)) return;
+  const btn = document.getElementById('btn-fill-apply');
+  const box = document.getElementById('fill-apply-result');
+  btn.disabled = true;
+  try {
+    const all = fillPlan.map(x => ({ id: x.id, record: { [M.tgs]: { value: x.map } } }));
+    let done = 0;
+    for (let i = 0; i < all.length; i += 100) {
+      const res = await fetch(`${PROXY}/k/v1/records.json?subdomain=${DOMAIN}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Cybozu-API-Token': KINTONE_CONFIG.TOKEN_MASTER },
+        body: JSON.stringify({ app: APP_MASTER, records: all.slice(i, i + 100) })
+      });
+      if (!res.ok) throw new Error(`書き込みに失敗しました（${res.status}）：${(await res.text()).slice(0, 200)}（${done}件までは反映済み）`);
+      done += Math.min(100, all.length - i);
+      box.innerHTML = `<div class="step-note">書き込み中… ${done}/${all.length}</div>`;
+    }
+    box.innerHTML = `<div class="ok">${done} 件のTGS冊数を設置店マスタに入れました。</div>`;
+    fillPlan = null;
+  } catch (e) {
+    box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    btn.disabled = false;
+  }
+}
+
+/* ===== 2. 月号レコードとの差分 ===== */
 async function check() {
   const box = document.getElementById('check-result');
   const btn = document.getElementById('btn-check');
